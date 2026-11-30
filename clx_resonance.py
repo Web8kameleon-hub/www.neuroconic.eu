@@ -945,7 +945,7 @@ class ResonanceCLI:
                     lines = f.readlines()
                     for line in lines[-5:]:
                         print(line.strip())
-            except:
+            except (OSError, AttributeError):
                 print("  Nuk ka audit të disponueshëm")
             print()
         

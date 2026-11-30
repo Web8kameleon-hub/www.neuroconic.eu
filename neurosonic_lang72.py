@@ -350,7 +350,7 @@ _VOCAB: dict[str, str] = {
     # Czech
     "ahoj":"cs","děkuji":"cs","prosím":"cs",
     # Romanian
-    "bună":"ro","mulțumesc":"ro","salut":"ro",
+    "bună":"ro","mulțumesc":"ro",  # "salut" is shared with French (mapped to fr above)
     # Hungarian
     "szia":"hu","szervusz":"hu","köszönöm":"hu","kérem":"hu",
     # Turkish

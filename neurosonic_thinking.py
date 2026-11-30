@@ -63,7 +63,7 @@ class ThinkingPipeline:
         knowledge = self._step_knowledge(intent)
         
         # Step 6: Reasoning
-        reasoning = self._step_reasoning(intent, memory_data, knowledge)
+        reasoning = self._step_reasoning(intent, memory_data, knowledge, plan)
         
         # Step 7: Validation
         validated = self._step_validator(reasoning)
@@ -109,7 +109,7 @@ class ThinkingPipeline:
             name="Scanner",
             input_data=input_data,
             output_data=result,
-            confidence=1.0,
+            confidence=1.0 if self.memory is not None else 0.0,
             timestamp=time.time(),
             duration=time.time() - start
         ))
@@ -138,6 +138,7 @@ class ThinkingPipeline:
             "type": intent_type,
             "is_question": scanned["is_question"],
             "language": scanned["language"],
+            "keywords": [w.strip("?!.,;:") for w in text.split() if len(w.strip("?!.,;:")) >= 4][:8],
             "confidence": 0.85,
         }
         
@@ -186,21 +187,28 @@ class ThinkingPipeline:
         start = time.time()
         
         # Try to recall from memory if available
-        memories = []
-        if self.memory:
-            # Recall relevant memories based on intent
-            memories = []
-        
+        memories: List[Dict] = []
+        search = getattr(self.memory, "search", None)
+        if callable(search):
+            seen = set()
+            for kw in intent.get("keywords", []):
+                for hit in search(kw) or []:
+                    ident = (hit.get("type"), hit.get("key"), hit.get("timestamp"))
+                    if ident not in seen:
+                        seen.add(ident)
+                        memories.append(hit)
+
         result = {
             "memories_found": len(memories),
-            "relevant": memories[:3] if memories else [],
+            "relevant": memories[:3],
         }
-        
+
         self.steps.append(ThinkingStep(
             name="Memory",
             input_data=intent,
             output_data=result,
-            confidence=0.75,
+            # Confidence reflects evidence actually recalled, never a constant.
+            confidence=min(1.0, len(memories) / 3) if memories else 0.0,
             timestamp=time.time(),
             duration=time.time() - start
         ))
@@ -211,36 +219,43 @@ class ThinkingPipeline:
         """Step 5: Knowledge Search"""
         start = time.time()
         
-        # Real implementation would use urllib to search
-        # For now, return structure
+        # No external knowledge source is wired into this pipeline.
+        # Report that honestly instead of inventing a confidence score.
+        sources: List[Dict] = []
+        facts: List[str] = []
         result = {
-            "sources": [],
-            "facts": [],
-            "confidence": 0.70,
+            "sources": sources,
+            "facts": facts,
+            "confidence": min(1.0, len(sources) / 3) if sources else 0.0,
         }
-        
+
         self.steps.append(ThinkingStep(
             name="Knowledge",
             input_data=intent,
             output_data=result,
-            confidence=0.70,
+            confidence=result["confidence"],
             timestamp=time.time(),
             duration=time.time() - start
         ))
         
         return result
 
-    def _step_reasoning(self, intent: Dict, memory: Dict, knowledge: Dict) -> Dict:
+    def _step_reasoning(self, intent: Dict, memory: Dict, knowledge: Dict,
+                        plan: Optional[Dict] = None) -> Dict:
         """Step 6: Reasoning - applies logic"""
         start = time.time()
         
         # Combine memory and knowledge
-        combined_confidence = (memory.get("memories_found", 0) * 0.3 + 
-                              knowledge.get("confidence", 0) * 0.7)
-        
+        memory_score = min(1.0, memory.get("memories_found", 0) / 3)
+        knowledge_score = knowledge.get("confidence", 0.0)
+        evidence_count = memory.get("memories_found", 0) + len(knowledge.get("sources", []))
+        combined_confidence = memory_score * 0.3 + knowledge_score * 0.7
+
         result = {
             "conclusion": f"Based on intent type '{intent['type']}'",
-            "confidence": min(0.95, combined_confidence + 0.2),
+            "strategy": (plan or {}).get("strategy", []),
+            "confidence": min(0.95, combined_confidence),
+            "evidence_count": evidence_count,
             "reasoning_steps": 3,
         }
         
@@ -260,19 +275,23 @@ class ThinkingPipeline:
         start = time.time()
         
         # Validate reasoning
-        is_valid = reasoning["confidence"] > 0.5
-        
+        # Valid only with real evidence behind it AND sufficient confidence.
+        has_evidence = reasoning.get("evidence_count", 0) > 0
+        is_valid = has_evidence and reasoning["confidence"] > 0.5
+
         result = {
             "is_valid": is_valid,
+            "has_evidence": has_evidence,
+            "evidence_count": reasoning.get("evidence_count", 0),
             "validation_score": reasoning["confidence"],
             "verified": is_valid,
         }
-        
+
         self.steps.append(ThinkingStep(
             name="Validator",
             input_data=reasoning,
             output_data=result,
-            confidence=0.92,
+            confidence=reasoning["confidence"],
             timestamp=time.time(),
             duration=time.time() - start
         ))
@@ -284,7 +303,10 @@ class ThinkingPipeline:
         start = time.time()
         
         if validated["is_valid"]:
-            text = "Kerkimi perfundoi. Te gjitha burimet pajtohen."
+            n = validated.get("evidence_count", 0)
+            text = f"Kerkimi perfundoi. U gjeten {n} elemente evidence te verifikueshme."
+        elif not validated.get("has_evidence"):
+            text = "Nuk u gjet asnje burim apo kujtese per kete pyetje."
         else:
             text = "Nuk u gjet informacion i verifikuar."
         
@@ -322,7 +344,7 @@ class ThinkingPipeline:
             )
         
         result = {
-            "learned": True,
+            "learned": self.memory is not None,
             "stored": self.memory is not None,
         }
         
@@ -330,7 +352,7 @@ class ThinkingPipeline:
             name="Learning",
             input_data={"input": user_input, "response": response},
             output_data=result,
-            confidence=1.0,
+            confidence=1.0 if self.memory is not None else 0.0,
             timestamp=time.time(),
             duration=time.time() - start
         ))

@@ -460,10 +460,10 @@ def main():
     def pulse_thread():
         while True:
             try:
-                pulse = bridge.send_pulse()
+                bridge.send_pulse()
                 bridge.register()
-            except:
-                pass
+            except Exception as exc:  # keep heartbeat thread alive
+                print(f"[pulse] heartbeat failed: {exc}", file=sys.stderr)
             time.sleep(30)
 
     # Nis Pulse thread

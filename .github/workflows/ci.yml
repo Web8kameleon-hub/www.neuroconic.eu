@@ -20,6 +20,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+      - name: Lint for real bugs (syntax, undefined names, duplicate keys, bare except)
+        run: |
+          pip install ruff
+          ruff check . --select E9,F63,F7,F82,F601,E722
       - name: Run NO FAKE Police
         run: python neurosonic_no_fake_police.py --ci
       - name: Run OS-CLX Policy Guard (strict)

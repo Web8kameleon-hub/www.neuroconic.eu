@@ -7,12 +7,12 @@ Per repos PDF/Scan/Print ne ekosistem.
 Perdoret nga: Lightning-SPP-3.14
 """
 
+import hashlib
 import json
 import time
-import hashlib
-import urllib.request
 import urllib.error
-from typing import Dict, Any, Optional
+import urllib.request
+from typing import Any, Dict, Optional
 
 
 class NeurosonicSPPBridge:
@@ -47,7 +47,7 @@ class NeurosonicSPPBridge:
                     "connected" if data.get("status") == "healthy" else "offline"
                 )
                 return self.status == "connected"
-        except Exception as e:
+        except Exception:
             self.status = "offline"
             return False
 

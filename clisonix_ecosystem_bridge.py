@@ -28,15 +28,14 @@ ABA GmbH - HRB 21069 Bochum
 Email: clisonix@pm.me
 """
 
-import os
-import json
-import time
-import hashlib
 import datetime
-import urllib.request
-import urllib.error
+import hashlib
+import json
 import threading
-from typing import Dict, List, Any, Optional
+import time
+import urllib.error
+import urllib.request
+from typing import Any, Dict, Optional
 
 __version__ = "1.0.0"
 __author__ = "ABA GmbH - HRB 21069 Bochum"

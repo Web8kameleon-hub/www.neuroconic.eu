@@ -7,12 +7,11 @@ Analizon arkitekturën, zbulon konflikte, sugjeron optimizime.
 Niveli 3 i Arkitekturës Neurosonic Trinity+ASI
 """
 
-import time
 import datetime
-import hashlib
-import json
-from typing import Dict, Any, List, Optional
+import time
 from dataclasses import dataclass, field
+from typing import Any, Dict, List
+
 from neurosonic_dna import NeurosonicDNA
 from neurosonic_genome import NeurosonicGenome
 
@@ -358,7 +357,7 @@ if __name__ == "__main__":
             print(f"      - {conflict['description']}")
 
     if analysis["optimization_suggestions"]:
-        print(f"   💡 Sugjerime:")
+        print("   💡 Sugjerime:")
         for suggestion in analysis["optimization_suggestions"]:
             print(f"      • {suggestion}")
 

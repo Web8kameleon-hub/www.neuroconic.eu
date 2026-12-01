@@ -7,17 +7,18 @@ Alternative to FastAPI backend
 """
 
 import json
-import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+import os
 
 # Import core modules
 import sys
-import os
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlparse
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from neurosonic import NeurosonicKernel, Constitution
+from neurosonic import Constitution, NeurosonicKernel
 
 
 class NeurosonicHTTPHandler(BaseHTTPRequestHandler):
@@ -65,7 +66,7 @@ class NeurosonicHTTPHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         content_length = int(self.headers.get('Content-Length', 0))
         body = self.rfile.read(content_length).decode('utf-8')
-        
+
         try:
             data = json.loads(body) if body else {}
         except json.JSONDecodeError:
@@ -104,30 +105,30 @@ class NeurosonicHTTPHandler(BaseHTTPRequestHandler):
 
 def run_server(host: str = "0.0.0.0", port: int = 8765):
     """Run the HTTP server"""
-    
+
     print("=" * 60)
     print("  NEUROSONIC HTTP SERVER (Zero Dependencies)")
     print("  Using Python stdlib only - no FastAPI required")
     print("=" * 60)
-    
+
     # Initialize kernel
     kernel = NeurosonicKernel()
     kernel.run()
     NeurosonicHTTPHandler.kernel = kernel
-    
+
     # Start server
     server = HTTPServer((host, port), NeurosonicHTTPHandler)
     print(f"\n[SERVER] Listening on http://{host}:{port}")
-    print(f"[SERVER] Endpoints:")
-    print(f"  GET  /api/health - Health check")
-    print(f"  GET  /api/status - System status")
-    print(f"  GET  /api/constitution - Constitution laws")
-    print(f"  GET  /api/memory/stats - Memory statistics")
-    print(f"  POST /api/memory/store - Store in memory")
-    print(f"  POST /api/memory/recall - Recall from memory")
-    print(f"  POST /api/auth/login - Login")
-    print(f"\n[SERVER] Press Ctrl+C to stop\n")
-    
+    print("[SERVER] Endpoints:")
+    print("  GET  /api/health - Health check")
+    print("  GET  /api/status - System status")
+    print("  GET  /api/constitution - Constitution laws")
+    print("  GET  /api/memory/stats - Memory statistics")
+    print("  POST /api/memory/store - Store in memory")
+    print("  POST /api/memory/recall - Recall from memory")
+    print("  POST /api/auth/login - Login")
+    print("\n[SERVER] Press Ctrl+C to stop\n")
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -138,10 +139,10 @@ def run_server(host: str = "0.0.0.0", port: int = 8765):
 
 if __name__ == "__main__":
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="Neurosonic HTTP Server (Zero Dependencies)")
     parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
     parser.add_argument("--port", type=int, default=8765, help="Port to bind to")
     args = parser.parse_args()
-    
+
     run_server(args.host, args.port)

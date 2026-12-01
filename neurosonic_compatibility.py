@@ -7,11 +7,12 @@ Nëse dështon: INSTALL = BLOCKED
 Niveli 2.5 i Arkitekturës Neurosonic Trinity+ASI
 """
 
-from dataclasses import dataclass, field
-from typing import Dict, Any, List
-import json
 import hashlib
+import json
 import time
+from dataclasses import dataclass, field
+from typing import Any, Dict, List
+
 from neurosonic_dna import NeurosonicDNA
 from neurosonic_genome import NeurosonicGenome
 
@@ -295,26 +296,26 @@ class NeurosonicCompatibilityMatrix:
             f"📊 Status: {'✅ COMPATIBLE' if result.compatible else '❌ BLOCKED'}"
         )
 
-        report.append(f"\n📋 Checks:")
+        report.append("\n📋 Checks:")
         for check, passed in result.checks.items():
             status = "✅" if passed else "❌"
             report.append(f"   {status} {check}")
 
         if result.violations:
-            report.append(f"\n⚠️ Violations:")
+            report.append("\n⚠️ Violations:")
             for violation in result.violations:
                 report.append(f"   ❌ {violation}")
 
         if result.compatible:
             report.append(
-                f"\n✅ INSTALL ALLOWED - Module compatible with Neurosonic DNA"
+                "\n✅ INSTALL ALLOWED - Module compatible with Neurosonic DNA"
             )
         else:
             report.append(
-                f"\n🚫 INSTALL = BLOCKED - Module not compatible with Neurosonic DNA"
+                "\n🚫 INSTALL = BLOCKED - Module not compatible with Neurosonic DNA"
             )
-            report.append(f"   Nuk do të thotë se moduli është i keq.")
-            report.append(f"   Por se nuk përputhet me ADN-në e ekosistemit.")
+            report.append("   Nuk do të thotë se moduli është i keq.")
+            report.append("   Por se nuk përputhet me ADN-në e ekosistemit.")
 
         report.append("=" * 70)
         return "\n".join(report)

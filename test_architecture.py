@@ -7,16 +7,16 @@ DNA + GENOME + COMPATIBILITY MATRIX + EVOLUTION ENGINE
 Nese deshton: INSTALL = BLOCKED
 """
 
-import sys
 import os
+import sys
 
 # Shto direktorine aktuale ne path per importe
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from neurosonic_dna import NeurosonicDNA
-from neurosonic_genome import NeurosonicGenome, GenomePackage
 from neurosonic_compatibility import NeurosonicCompatibilityMatrix
+from neurosonic_dna import NeurosonicDNA
 from neurosonic_evolution import NeurosonicEvolutionEngine
+from neurosonic_genome import GenomePackage, NeurosonicGenome
 
 
 def test_dna_layer():
@@ -517,7 +517,7 @@ def test_integration(dna, genome):
  print(
  f" EVOLUTION: {len(evolution.proposals)} proposals, {len(evolution.analysis_history)} analyses "
  )
- print(f" DNA INTEGRITY: UNCHANGED ")
+ print(" DNA INTEGRITY: UNCHANGED ")
 
  print("\n" + "=" * 70)
  print(" INTEGRIMI I PLOTE - TE GJITHA TESTET KALUAN")

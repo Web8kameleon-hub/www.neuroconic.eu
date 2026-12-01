@@ -10,7 +10,6 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
-
 DEFAULT_API = "http://127.0.0.1:8000/api/health"
 
 

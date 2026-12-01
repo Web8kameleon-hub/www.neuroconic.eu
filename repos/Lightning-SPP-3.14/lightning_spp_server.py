@@ -10,18 +10,18 @@ Copyright (c) 2025 Ledjan Ahmati / ABA GmbH
 License: Neurosonic LICENSE v1.0
 """
 
-import os
-import sys
-import json
-import time
-import hashlib
 import datetime
+import hashlib
 import http.server
+import json
+import os
 import socketserver
-import urllib.request
-import urllib.error
+import sys
 import threading
-from typing import Dict, Any
+import time
+import urllib.error
+import urllib.request
+from typing import Any, Dict
 
 # ============================================================================
 # KONFIGURACIONI
@@ -443,7 +443,7 @@ def main():
 
     print("=" * 70)
     print(f"⚡ LIGHTNING SPP {VERSION} SERVER")
-    print(f"   Scan -> Process -> Print Engine")
+    print("   Scan -> Process -> Print Engine")
     print("=" * 70)
     print(f"   Host: {HOST}")
     print(f"   Port: {PORT}")
@@ -451,9 +451,9 @@ def main():
     print(f"   Zero Fake: {ZERO_FAKE}")
     print(f"   Core: {NEUROSONIC_CORE}")
     print("=" * 70)
-    print(f"   🟢 Serveri po pret kerkesa...")
+    print("   🟢 Serveri po pret kerkesa...")
     print(f"   📡 http://{HOST}:{PORT}")
-    print(f"   💓 Pulse cdo 30 sekonda")
+    print("   💓 Pulse cdo 30 sekonda")
     print("=" * 70)
 
     # Pulse thread

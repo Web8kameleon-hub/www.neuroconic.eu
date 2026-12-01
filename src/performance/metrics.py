@@ -16,9 +16,9 @@ class MetricsCollector:
         """Record a metric"""
         if name not in self.metrics:
             self.metrics[name] = []
-        
+
         self.metrics[name].append(value)
-        
+
         # Keep only last 1000 values
         if len(self.metrics[name]) > 1000:
             self.metrics[name] = self.metrics[name][-1000:]
@@ -27,7 +27,7 @@ class MetricsCollector:
         """Get average of last N values"""
         if name not in self.metrics or not self.metrics[name]:
             return 0.0
-        
+
         values = self.metrics[name][-last_n:]
         return sum(values) / len(values)
 

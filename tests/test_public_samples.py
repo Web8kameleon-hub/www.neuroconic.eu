@@ -5,7 +5,6 @@ from neurosonic_compatibility import NeurosonicCompatibilityMatrix
 from neurosonic_dna import NeurosonicDNA
 from neurosonic_genome import NeurosonicGenome
 
-
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "samples"
 

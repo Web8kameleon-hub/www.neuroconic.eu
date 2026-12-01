@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import backend.main as backend_main
 
-
 REAL_GARBLED_REPLY = (
     "Hey! Per te mparshem per fitim, mesimaje per te jashter ne ketill per te "
     "fiton me me shkoder. Per te mparshem per fitim, mesimaje per te fiton me "

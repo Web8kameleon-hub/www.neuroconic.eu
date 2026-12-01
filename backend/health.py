@@ -12,13 +12,13 @@ Endpoints:
 © 2026 ABA GmbH. All rights reserved.
 """
 
-import time
 import json
 import os
-import hashlib
+import time
 import urllib.error
 import urllib.request
-from typing import Dict, List, Any, Optional
+from typing import Any, Dict, List
+
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api", tags=["shell"])

@@ -8,14 +8,13 @@ Bridge = komunikim modular me ekosistemin
 Pulse = sinjali i gjalle i repo-s
 """
 
-import json
-import time
 import hashlib
-import urllib.request
-import urllib.error
+import json
 import os
-import sys
-from typing import Dict, Any, Optional
+import time
+import urllib.error
+import urllib.request
+from typing import Any, Dict, Optional
 
 
 class NeurosonicBridge:

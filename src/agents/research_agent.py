@@ -3,6 +3,7 @@ Research Agent - searches and verifies information
 """
 import time
 from typing import Any, Dict
+
 from .base_agent import BaseAgent
 
 
@@ -16,7 +17,7 @@ class ResearchAgent(BaseAgent):
     def process(self, task: Any) -> Dict[str, Any]:
         """Process research request"""
         query = task if isinstance(task, str) else str(task)
-        
+
         # Real implementation would use urllib to fetch data
         # For now, return structured result
         result = {
@@ -27,6 +28,6 @@ class ResearchAgent(BaseAgent):
             "confidence": 0.85,
             "timestamp": time.time(),
         }
-        
+
         self.tasks_processed += 1
         return result

@@ -5,10 +5,10 @@ import sys
 
 sys.path.insert(0, ".")
 from neurosonic_lightning_bridge import (
-    NeurosonicLightningBridge,
     LightningMode,
-    ProcessingEngine,
+    NeurosonicLightningBridge,
     PrintQuality,
+    ProcessingEngine,
 )
 
 print("=== TESTING NEUROSONIC LIGHTNING BRIDGE ===")

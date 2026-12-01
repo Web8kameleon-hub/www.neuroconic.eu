@@ -5,10 +5,10 @@ NEUROSONIC CORE - Bërthama Kryesore e Sistemit
 Neurosonic / Clisonix Trinity+ASI
 """
 
+import datetime
 import sys
 import time
-import datetime
-from typing import Dict, Any
+from typing import Any, Dict
 
 __version__ = "1.0.0"
 

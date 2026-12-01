@@ -7,10 +7,9 @@ Aftësitë e sistemit. Shtohen ose hiqen pa prekur DNA-në.
 Niveli 2 i Arkitekturës Neurosonic Trinity+ASI
 """
 
-from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional
 import datetime
-import json
+from dataclasses import dataclass, field
+from typing import Any, Dict, List
 
 
 @dataclass
@@ -372,6 +371,6 @@ class NeurosonicGenome:
 if __name__ == "__main__":
     genome = NeurosonicGenome()
     print(f"📦 Total packages: {genome.get_stats()['total_packages']}")
-    print(f"\n📋 Package list:")
+    print("\n📋 Package list:")
     for pkg in genome.list_packages():
         print(f"   {pkg['id']}: {pkg['name']} v{pkg['version']}")

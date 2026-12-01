@@ -2,7 +2,7 @@
 Internal API - for inter-module communication
 """
 import time
-from typing import Dict, Any, Callable
+from typing import Any, Callable, Dict
 
 
 class InternalAPI:

@@ -2,7 +2,7 @@
 Tide Engine - Controls system rhythm based on load
 """
 import time
-from typing import List, Dict
+from typing import Dict, List
 
 
 class TideEngine:

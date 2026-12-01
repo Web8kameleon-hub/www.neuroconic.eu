@@ -12,16 +12,13 @@ Repo:
   - BledjonaAhmati/* (2 repos)
 """
 
-import os
-import sys
-import json
-import time
-import hashlib
 import datetime
+import hashlib
+import json
+import os
 import subprocess
-import urllib.request
-import urllib.error
-from typing import Dict, List, Any, Optional
+import sys
+from typing import Any, Dict
 
 # ============================================================================
 # KONFIGURACIONI I REPOS
@@ -298,7 +295,7 @@ class NeurosonicInstaller:
                 else:
                     self.failed.append(repo["name"])
             else:
-                self.log(f"   ⏭️ Skip (core repo)")
+                self.log("   ⏭️ Skip (core repo)")
 
         # Permbledhje
         self.log("\n" + "=" * 70)
@@ -307,18 +304,18 @@ class NeurosonicInstaller:
         self.log(f"   Te deshtuara: {len(self.failed)}")
 
         if self.installed:
-            self.log(f"\n   📦 Paketat e instaluara:")
+            self.log("\n   📦 Paketat e instaluara:")
             for pkg in self.installed:
                 self.log(f"      ✅ {pkg}")
 
         if self.failed:
-            self.log(f"\n   ❌ Deshtimet:")
+            self.log("\n   ❌ Deshtimet:")
             for pkg in self.failed:
                 self.log(f"      ❌ {pkg}")
 
         # Verifikimi
         verification = self.verify_installation()
-        self.log(f"\n📊 Verifikimi:")
+        self.log("\n📊 Verifikimi:")
         self.log(f"   Status: {verification['status']}")
         self.log(f"   Kategori: {verification['categories']}")
         self.log(f"   Paketa totale: {verification['packages']}")

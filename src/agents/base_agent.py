@@ -1,9 +1,9 @@
 """
 Base Agent - parent class for all agents
 """
-import time
 import hashlib
-from typing import Any, Dict, Optional
+import time
+from typing import Any, Dict
 
 
 class BaseAgent:

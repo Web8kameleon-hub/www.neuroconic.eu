@@ -102,7 +102,7 @@ def evaluate(repo_root: Path, policy: dict[str, Any]) -> list[PolicyFinding]:
                         f"Large file detected: {file_path.relative_to(repo_root)} "
                         f"({size / (1024 * 1024):.2f} MB)."
                     ),
-                    hint=f"Move large artifacts outside git or raise threshold in policy manifest.",
+                    hint="Move large artifacts outside git or raise threshold in policy manifest.",
                 )
             )
 

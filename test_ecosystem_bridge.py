@@ -7,7 +7,6 @@ Verifikon funksionalitetin e te gjithe ekosistemit te bridge-ve.
 
 import sys
 import time
-import json
 
 passes = 0
 fails = 0

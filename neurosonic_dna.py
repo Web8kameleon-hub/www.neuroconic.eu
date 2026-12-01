@@ -7,10 +7,10 @@ Identiteti i sistemit. Ndryshon VETËM me Governance Approval.
 Niveli 1 i Arkitekturës Neurosonic Trinity+ASI
 """
 
-import hashlib
 import datetime
+import hashlib
 import json
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict
 
 
 class NeurosonicDNA:

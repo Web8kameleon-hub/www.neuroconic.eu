@@ -6,11 +6,10 @@ CI/CD/SLI/SLO/CLI/CLO - Kontrollon VETEM kod real (jo komente)
 """
 
 import os
-import sys
 import re
-import datetime
+import sys
 from pathlib import Path
-from typing import List, Tuple, Dict, Optional, Any
+from typing import List, Optional, Tuple
 
 
 class NoFakePolice:

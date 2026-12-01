@@ -25,10 +25,10 @@ Ekzekutimi:
 Nese deshton: DEPLOY = BLOCKED.
 """
 
+import ast
 import os
 import re
 import sys
-import ast
 from pathlib import Path
 from typing import List, Tuple
 

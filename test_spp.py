@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Test Lightning SPP connectivity and endpoint mismatches."""
 
-import urllib.request
 import json
+import urllib.request
 
 base = "http://localhost:8080"
 

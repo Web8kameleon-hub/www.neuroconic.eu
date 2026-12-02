@@ -8,7 +8,10 @@ Niveli 3 i Arkitekturës Neurosonic Trinity+ASI
 """
 
 import datetime
+import json
+import sqlite3
 import time
+from contextlib import closing
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
@@ -54,9 +57,21 @@ class NeurosonicEvolutionEngine:
     DNA nuk ndryshon vetë. Evolution Engine VETËM propozon.
     """
 
-    def __init__(self, dna: NeurosonicDNA, genome: NeurosonicGenome):
+    def __init__(self, dna: NeurosonicDNA, genome: NeurosonicGenome, state_db: str | None = None):
         self.dna = dna
         self.genome = genome
+        self.state_db = state_db
+        if state_db:
+            with closing(sqlite3.connect(state_db)) as db, db:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS evolution_proposals (
+                        id INTEGER PRIMARY KEY,
+                        description TEXT NOT NULL,
+                        timestamp REAL NOT NULL,
+                        status TEXT NOT NULL,
+                        analysis TEXT NOT NULL
+                    )
+                """)
         self.proposals: List[EvolutionProposal] = []
         self.analysis_history: List[ArchitectureAnalysis] = []
 
@@ -96,21 +111,27 @@ class NeurosonicEvolutionEngine:
         Returns:
             Dict me propozimin e krijuar
         """
-        proposal_id = f"PROP-{len(self.proposals) + 1:04d}"
-
         analysis = self._analyze_proposal(description, category, impact_level)
 
         proposal = EvolutionProposal(
-            id=proposal_id,
+            id=f"PROP-{len(self.proposals) + 1:04d}",
             description=description,
             timestamp=time.time(),
             status="proposed",
             analysis=analysis,
         )
-        self.proposals.append(proposal)
+        if self.state_db:
+            with closing(sqlite3.connect(self.state_db)) as db, db:
+                cursor = db.execute(
+                    "INSERT INTO evolution_proposals (description, timestamp, status, analysis) VALUES (?, ?, ?, ?)",
+                    (proposal.description, proposal.timestamp, proposal.status, json.dumps(proposal.analysis)),
+                )
+                proposal.id = f"PROP-{cursor.lastrowid:04d}"
+        else:
+            self.proposals.append(proposal)
 
         return {
-            "id": proposal_id,
+            "id": proposal.id,
             "description": description,
             "category": category,
             "impact_level": impact_level,
@@ -239,11 +260,6 @@ class NeurosonicEvolutionEngine:
         if not categories.get("tide"):
             suggestions.append("Add Tide Engine package for load balancing.")
 
-        # Sugjerime teknike
-        suggestions.append("Memory usage can be optimized with compression algorithms.")
-        suggestions.append("API response time can be improved with caching layer.")
-        suggestions.append("Consider adding vector database for semantic search.")
-
         return suggestions
 
     def _analyze_proposal(
@@ -295,32 +311,50 @@ class NeurosonicEvolutionEngine:
             "rollback_possible": genome_impact != "none",
         }
 
-    def get_proposals_summary(self) -> List[Dict[str, Any]]:
+    def _read_proposals(self) -> List[EvolutionProposal]:
+        if not self.state_db:
+            return self.proposals
+        with closing(sqlite3.connect(self.state_db)) as db:
+            rows = db.execute(
+                "SELECT id, description, timestamp, status, analysis FROM evolution_proposals ORDER BY id"
+            ).fetchall()
+        return [
+            EvolutionProposal(f"PROP-{key:04d}", description, timestamp, status, json.loads(analysis))
+            for key, description, timestamp, status, analysis in rows
+        ]
+
+    def get_proposals_summary(self, proposals: List[EvolutionProposal] | None = None) -> List[Dict[str, Any]]:
         """Kthen përmbledhje të të gjitha propozimeve"""
+        proposals = self._read_proposals() if proposals is None else proposals
         return [
             {
                 "id": p.id,
-                "description": p.description[:80] + "...",
+                "description": p.description[:80] + ("..." if len(p.description) > 80 else ""),
                 "timestamp": datetime.datetime.fromtimestamp(p.timestamp).isoformat(),
                 "status": p.status,
                 "feasibility": p.analysis.get("feasibility", 0),
             }
-            for p in self.proposals
+            for p in proposals
         ]
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_proposals_snapshot(self) -> Dict[str, Any]:
+        proposals = self._read_proposals()
+        return {"proposals": self.get_proposals_summary(proposals), "stats": self.get_stats(proposals)}
+
+    def get_stats(self, proposals: List[EvolutionProposal] | None = None) -> Dict[str, Any]:
         """Statistika të Evolution Engine"""
+        proposals = self._read_proposals() if proposals is None else proposals
         return {
-            "total_proposals": len(self.proposals),
+            "total_proposals": len(proposals),
             "total_analyses": len(self.analysis_history),
             "approved_proposals": len(
-                [p for p in self.proposals if p.status == "approved"]
+                [p for p in proposals if p.status == "approved"]
             ),
             "rejected_proposals": len(
-                [p for p in self.proposals if p.status == "rejected"]
+                [p for p in proposals if p.status == "rejected"]
             ),
             "pending_proposals": len(
-                [p for p in self.proposals if p.status == "proposed"]
+                [p for p in proposals if p.status == "proposed"]
             ),
             "last_analysis": (
                 datetime.datetime.fromtimestamp(

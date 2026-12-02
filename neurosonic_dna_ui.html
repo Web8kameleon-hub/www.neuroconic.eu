@@ -377,6 +377,8 @@
         neuro-think .message .text {
             font-size: 14px;
             line-height: 1.6;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
 
         neuro-think .message .meta {
@@ -388,8 +390,11 @@
             align-items: center;
         }
 
-        neuro-think .message .meta .verified {
-            color: var(--accent-green);
+        neuro-think .message .details {
+            color: var(--text-muted);
+            font-size: 10px;
+            margin-top: 4px;
+            overflow-wrap: anywhere;
         }
 
         neuro-think .input {
@@ -805,15 +810,16 @@
                 <span class="logo">🧠 NEUROSONIC</span>
                 <span class="item active">Shell</span>
                 <span class="item" onclick="switchPlugin('knowledge')">Knowledge</span>
+                <span class="item" onclick="switchPlugin('clinical')">Clinical</span>
                 <span class="item" onclick="switchPlugin('memory')">Memory</span>
                 <span class="item" onclick="switchPlugin('agents')">Agents</span>
                 <span class="item" onclick="switchPlugin('labs')">Labs</span>
                 <span class="item" onclick="switchPlugin('marketplace')">Marketplace</span>
             </div>
             <div class="right">
-                <span id="statusHash"># awaiting-health</span>
+                <span id="statusHash">DNA hash pending</span>
                 <span id="statusTime">🕒 awaiting-health</span>
-                <span id="statusHeartbeat">⚡ awaiting-health</span>
+                <span id="statusHeartbeat">Status API: pending</span>
             </div>
         </neuro-menu>
 
@@ -826,7 +832,7 @@
                 <div class="body">
                     <div class="section">Core</div>
                         <div class="item active" data-plugin="think"><span class="icon">🧠</span> Think <span
-                            class="badge active">Live</span></div>
+                            class="badge" id="badgeThink">—</span></div>
                         <div class="item" data-plugin="knowledge"><span class="icon">📚</span> Knowledge</div>
 
                     <div class="divider"></div>
@@ -835,7 +841,7 @@
                             class="badge">HVO</span></div>
                         <div class="item" data-plugin="agents"><span class="icon">🤖</span> Agents <span
                             class="badge" id="badgeAgents">—</span></div>
-                        <div class="item" data-plugin="nodes"><span class="icon">🧩</span> Nodes <span
+                        <div class="item" data-plugin="nodes"><span class="icon">🧩</span> Communication <span
                             class="badge" id="badgeNodes">—</span></div>
 
                     <div class="divider"></div>
@@ -847,6 +853,8 @@
                             class="badge" id="badgeMarketplace">—</span></div>
 
                     <div class="divider"></div>
+                    <div class="item" data-plugin="clinical"><span class="icon">🩺</span> Clinical &amp; Research</div>
+
                     <div class="section">Identity</div>
                         <div class="item" data-plugin="profile"><span class="icon">👤</span> Profile <span
                             class="badge active" id="badgeProfile">—</span></div>
@@ -858,33 +866,14 @@
             <neuro-think id="thinkPanel">
                 <div class="header">
                     <span class="title">🧠 Thinking Engine</span>
-                    <span class="pipeline-meta">Pipeline: 11 Steps</span>
+                    <span class="pipeline-meta" id="pipelineStatus" role="status">Ready</span>
                     <div class="actions">
                         <button onclick="clearChat()">Clear</button>
                         <button onclick="exportChat()">Export</button>
                     </div>
                 </div>
                 <div class="body think-body">
-                    <!-- Pipeline Visual -->
-                    <div class="pipeline" id="pipelineVisual">
-                        <span class="step done">Scanner</span>
-                        <span class="arrow">→</span>
-                        <span class="step done">Intent</span>
-                        <span class="arrow">→</span>
-                        <span class="step done">Planner</span>
-                        <span class="arrow">→</span>
-                        <span class="step done">Memory</span>
-                        <span class="arrow">→</span>
-                        <span class="step done">Knowledge</span>
-                        <span class="arrow">→</span>
-                        <span class="step active">Reasoning</span>
-                        <span class="arrow">→</span>
-                        <span class="step">Validator</span>
-                        <span class="arrow">→</span>
-                        <span class="step">Response</span>
-                        <span class="arrow">→</span>
-                        <span class="step">Learning</span>
-                    </div>
+                    <div class="pipeline" id="pipelineVisual" aria-label="Execution trace"></div>
 
                     <!-- Messages -->
                     <div class="messages" id="chatMessages">
@@ -893,16 +882,16 @@
                             <div class="text">
                                 <strong>🧠 NEUROSONIC TRINITY+ASI</strong><br>
                                 <span class="intro-subtitle">
-                                    AI Operating Environment • Zero Dependencies • Zero Fake
+                                    AI Operating Environment
                                 </span>
                                 <br><br>
-                                <span class="intro-line-cyan">🔍 Verified runtime only</span><br>
+                                <span class="intro-line-cyan">🔍 Runtime status</span><br>
                                 <span class="intro-line-purple" id="introMemoryModules">🧠 Memory modules: —</span><br>
                                 <span class="intro-line-green" id="introAgentsActive">🤖 Agents: —</span>
                             </div>
                             <div class="meta">
-                                <span class="verified">✅ VERIFIED</span>
-                                <span id="introHash"># awaiting-health</span>
+                                <span id="introIntegrity">Checking DNA integrity</span>
+                                <span id="introHash">DNA hash pending</span>
                                 <span id="introDate">🕒 awaiting-health</span>
                             </div>
                         </div>
@@ -910,10 +899,9 @@
 
                     <!-- Input -->
                     <div class="input">
-                        <button class="btn-icon" onclick="toggleVoice()">🎤</button>
                         <input type="text" id="chatInput" placeholder="Ask Neurosonic anything..."
                             onkeydown="if(event.key==='Enter') sendMessage()">
-                        <button class="btn" onclick="sendMessage()">🧠 Think</button>
+                        <button class="btn" id="sendButton" onclick="sendMessage()">🧠 Think</button>
                     </div>
                 </div>
             </neuro-think>
@@ -974,22 +962,6 @@
                             </div>
                         </div>
 
-                        <!-- Agents -->
-                        <div class="card">
-                            <div class="title">🤖 Active Agents</div>
-                            <div class="tags">
-                                <span class="tag cyan">Research</span>
-                                <span class="tag green">Security</span>
-                                <span class="tag purple">Protocol</span>
-                                <span class="tag orange">Governance</span>
-                                <span class="tag cyan">Shqipëri</span>
-                                <span class="tag green">Kosovë</span>
-                                <span class="tag purple">Gjermani</span>
-                                <span class="tag cyan">ShBA</span>
-                                <span class="tag green">MB</span>
-                                <span class="tag purple">BE</span>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </neuro-plugins>
@@ -1004,10 +976,7 @@
                 <span>🛡️ <span class="value status-strong">Zero Trust</span></span>
             </div>
             <div class="right">
-                <span>📡 <span class="value" id="statusPing">awaiting-health</span></span>
                 <span>🌊 <span class="value" id="statusTide">awaiting-health</span></span>
-                <span>⚡ <span class="value" id="statusHeart">awaiting-health</span></span>
-                <span># <span class="value" id="statusHashBottom">awaiting-health</span></span>
             </div>
         </neuro-status>
 
@@ -1150,6 +1119,113 @@
             }
         });
 
+        NeuroPluginRegistry.register('clinical', {
+            title: '🩺 Clinical & Research',
+            render: function () {
+                return `
+                    <div class="card">
+                        <div class="title">EEG file check</div>
+                        <p>Inspect a de-identified EDF or EDF+ export. The file stays in your browser.</p>
+                        <label for="edfFile">EEG file</label>
+                        <input id="edfFile" type="file" accept=".edf" onchange="checkEdfFile(this)">
+                        <p id="edfResult" role="status">Choose a file to check its header and record sizes.</p>
+                        <button id="edfReport" type="button" disabled>Download technical report (JSON)</button>
+                        <a href="https://www.edfplus.info/specs/edfplus.html" target="_blank" rel="noopener noreferrer">EDF+ specification</a>
+                    </div>
+                    <div class="card">
+                        <div class="title">Imaging and scanners · Planned</div>
+                        <p>Retrieve study metadata and images from a test PACS through DICOMweb. Validate with the clinic's device model and software version.</p>
+                        <a href="https://www.gehealthcare.com/en-us/products/interoperability/dicom-conformance-statements" target="_blank" rel="noopener noreferrer">GE HealthCare conformance</a>
+                        · <a href="https://www.siemens-healthineers.com/services/it-standards/dicom" target="_blank" rel="noopener noreferrer">Siemens Healthineers conformance</a>
+                    </div>
+                    <div class="card">
+                        <div class="title">Therapy and rehabilitation · Planned</div>
+                        <p>Import session records for clinician review. A BTL pilot requires the supported export for the specific model and software version.</p>
+                    </div>
+                    <div class="card">
+                        <div class="title">Research workspace · Planned</div>
+                        <p>Link approved datasets to protocols. AGI Sheet will track inputs and review status, Excel Core will run worksheet formulas and export XLSX, and NanoCube with MegaLayer will track provenance and versioned analysis runs.</p>
+                        <a href="https://hl7.org/fhir/provenance.html" target="_blank" rel="noopener noreferrer">HL7 FHIR Provenance</a>
+                    </div>`;
+            }
+        });
+
+        function edfInteger(bytes, offset, length) {
+            const text = new TextDecoder().decode(bytes.subarray(offset, offset + length)).trim();
+            const value = /^-?\d+$/.test(text) ? Number(text) : NaN;
+            if (!Number.isSafeInteger(value)) throw new Error('Invalid numeric field in the EDF header.');
+            return value;
+        }
+
+        async function inspectEdf(file) {
+            const fixedHeader = new Uint8Array(await file.slice(0, 256).arrayBuffer());
+            if (fixedHeader.length !== 256 || edfInteger(fixedHeader, 0, 8) !== 0) {
+                throw new Error('Unsupported or incomplete EDF header.');
+            }
+
+            const headerBytes = edfInteger(fixedHeader, 184, 8);
+            const declaredRecords = edfInteger(fixedHeader, 236, 8);
+            const signals = edfInteger(fixedHeader, 252, 4);
+            if (signals < 1 || headerBytes !== 256 * (signals + 1) || file.size < headerBytes) {
+                throw new Error('Signal count and header size do not match.');
+            }
+
+            const reserved = new TextDecoder().decode(fixedHeader.subarray(192, 236)).trim();
+            const format = reserved.startsWith('EDF+C') ? 'EDF+C' : reserved.startsWith('EDF+D') ? 'EDF+D' : 'EDF';
+            const signalHeader = new Uint8Array(await file.slice(256, headerBytes).arrayBuffer());
+            const labels = new TextDecoder().decode(signalHeader.subarray(0, signals * 16));
+            let samples = 0;
+            let annotations = 0;
+            for (let index = 0; index < signals; index += 1) {
+                const count = edfInteger(signalHeader, 216 * signals + 8 * index, 8);
+                if (count < 1) throw new Error('A signal has no samples per record.');
+                samples += count;
+                if (labels.slice(index * 16, (index + 1) * 16).trim() === 'EDF Annotations') annotations += 1;
+            }
+            if (format !== 'EDF' && annotations === 0) throw new Error('Missing EDF+ annotation channel.');
+
+            const records = (file.size - headerBytes) / (samples * 2);
+            if (!Number.isSafeInteger(records) || records < 1
+                || (declaredRecords !== -1 && declaredRecords !== records)) {
+                throw new Error('Data size does not match the EDF record layout.');
+            }
+            return { format, channels: signals - annotations, records };
+        }
+
+        let edfCheck = 0;
+
+        async function checkEdfFile(input) {
+            const sequence = ++edfCheck;
+            const output = document.getElementById('edfResult');
+            const report = document.getElementById('edfReport');
+            report.disabled = true;
+            report.onclick = null;
+            const file = input.files[0];
+            if (!file) {
+                output.textContent = 'Choose a file to check its header and record sizes.';
+                return;
+            }
+            output.textContent = 'Checking file…';
+            try {
+                const result = await inspectEdf(file);
+                if (sequence !== edfCheck) return;
+                output.textContent = `${result.format} structure check passed · ${result.channels} signals · ${result.records} data records.`;
+                const payload = {
+                    schema_version: 1,
+                    check: 'edf_header_and_record_size',
+                    checked_at: new Date().toISOString(),
+                    ...result,
+                };
+                report.onclick = () => downloadFile(
+                    JSON.stringify(payload, null, 2), 'neurosonic-edf-check.json', 'application/json'
+                );
+                report.disabled = false;
+            } catch (error) {
+                if (sequence !== edfCheck) return;
+                output.textContent = error.message || 'The file could not be checked.';
+            }
+        }
+
         NeuroPluginRegistry.register('profile', {
             title: '👤 Digital Persona',
             render: function () {
@@ -1280,159 +1356,146 @@
             switchPlugin(active);
         }
 
-            let API_BASE = typeof window.NEUROSONIC_API_BASE === 'string' ? window.NEUROSONIC_API_BASE : '';
-            if (!API_BASE && (window.location.port === '5500' || window.location.port === '5501')) {
-                API_BASE = 'http://127.0.0.1:8000';
-            }
+        const localPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+            && ['5500', '5501'].includes(window.location.port);
+        const apiBase = typeof window.NEUROSONIC_API_BASE === 'string'
+            ? window.NEUROSONIC_API_BASE
+            : localPreview ? 'http://127.0.0.1:8000' : '';
 
-            function getApiCandidates() {
-                const candidates = [];
-                const add = (value) => {
-                    if (typeof value === 'string' && !candidates.includes(value)) {
-                        candidates.push(value);
-                    }
-                };
-                add(API_BASE);
-                add('http://127.0.0.1:8000');
-                add('http://localhost:8000');
-                add('');
-                return candidates;
-            }
+        async function apiRequest(endpoint, options) {
+            const response = await fetch(apiBase + endpoint, options);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        }
 
-            async function apiRequest(endpoint, options) {
-                let lastError = null;
-                for (const base of getApiCandidates()) {
-                    const url = `${base || ''}${endpoint}`;
-                    try {
-                        const response = await fetch(url, options);
-                        if (!response.ok) {
-                            if ((response.status === 404 || response.status === 501) && base === '') {
-                                lastError = new Error(`HTTP ${response.status}`);
-                                continue;
-                            }
-                            throw new Error(`HTTP ${response.status}`);
-                        }
-                        API_BASE = base;
-                        return await response.json();
-                    } catch (error) {
-                        lastError = error;
-                    }
-                }
-                throw lastError || new Error('Service unavailable');
-            }
+        function apiGet(endpoint) {
+            return apiRequest(endpoint, { method: 'GET' });
+        }
 
-            async function apiGet(endpoint) {
-                return await apiRequest(endpoint, { method: 'GET' });
-            }
-
-            async function apiPost(endpoint, body) {
-                return await apiRequest(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body),
-                });
-            }
-
-        // ====================================================================
-        // CHAT ENGINE
-        // ====================================================================
-
-            async function sendMessage() {
-            const input = document.getElementById('chatInput');
-            const text = input.value.trim();
-            if (!text) return;
-
-            addMessage('user', text);
-            input.value = '';
-
-            // Update pipeline
-            document.querySelectorAll('neuro-think .step').forEach((el, i) => {
-                setTimeout(() => {
-                    el.className = 'step done';
-                }, i * 80);
+        function apiPost(endpoint, body, signal) {
+            return apiRequest(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                signal,
             });
+        }
 
-                addMessage('ai', '⏳ Processing with real services...', null, null, [], null, null);
+        let pendingChat = null;
 
-            try {
-                const result = await apiPost('/api/shell/think', {
-                    prompt: text,
-                    engine: 'hybrid',
-                });
-
-                const responseText = result.response && result.response.trim().length
-                    ? result.response
-                    : 'Service responded without text payload.';
-
-                addMessage(
-                    'ai',
-                    responseText,
-                    result.hash || null,
-                    result.confidence == null ? null : Number(result.confidence).toFixed(1),
-                    Array.isArray(result.sources) ? result.sources : [],
-                    result.trace || null,
-                    result.verification || null
-                );
-            } catch (error) {
-                addMessage(
-                    'ai',
-                    '⚠️ Service unavailable. No mock response is generated. Start backend/lightning and retry.',
-                    null,
-                    null,
-                    [],
-                    null,
-                    null
-                );
+        function renderTrace(trace) {
+            const visual = document.getElementById('pipelineVisual');
+            visual.replaceChildren();
+            const steps = Array.isArray(trace?.pipeline) ? trace.pipeline : [];
+            const labels = {
+                ui_prompt: 'Prompt', bridge_process: 'Lightning', llm_generate: 'Model generation',
+                scanner: 'Scanner', intent: 'Intent', planner: 'Planner', memory: 'Memory',
+                knowledge: 'Knowledge', reasoning: 'Output check', validator: 'Validator', response: 'Response',
+            };
+            for (const step of steps) {
+                const status = step.status === 'not_instrumented' ? 'untracked' : step.status;
+                const chip = document.createElement('span');
+                chip.className = step.entered === true && status === 'ok' ? 'step done' : 'step';
+                chip.textContent = `${labels[step.step] || step.step} · ${status}`;
+                visual.appendChild(chip);
             }
         }
 
-        function addMessage(type, text, hash, confidence, sources, trace, verification) {
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const prompt = input.value.trim();
+            if (!prompt || pendingChat) return;
+
+            const request = new AbortController();
+            pendingChat = request;
+            document.getElementById('sendButton').disabled = true;
+            addMessage('user', prompt);
+            input.value = '';
+            renderTrace(null);
+            setStatusText('pipelineStatus', 'Processing…');
+
+            try {
+                const result = await apiPost('/api/shell/think', { prompt, engine: 'hybrid' }, request.signal);
+                if (pendingChat !== request) return;
+                renderTrace(result.trace);
+                const successful = result.success === true && typeof result.response === 'string' && result.response.trim();
+                setStatusText('pipelineStatus', successful ? 'Completed' : 'Failed');
+                if (successful) {
+                    addMessage('ai', result.response, result);
+                } else {
+                    addMessage('system', result.error || 'The runtime returned no answer.', result);
+                }
+            } catch (error) {
+                if (pendingChat !== request) return;
+                setStatusText('pipelineStatus', 'Unavailable');
+                addMessage('system', `Thinking service unavailable (${error.message}).`);
+            } finally {
+                if (pendingChat === request) {
+                    pendingChat = null;
+                    document.getElementById('sendButton').disabled = false;
+                }
+            }
+        }
+
+        function addMessage(type, value, result = null) {
             const container = document.getElementById('chatMessages');
-            const div = document.createElement('div');
-            div.className = `message ${type}`;
+            const message = document.createElement('div');
+            message.className = `message ${type === 'user' ? 'user' : 'ai'}`;
+            const addLine = (className, text) => {
+                const line = document.createElement('div');
+                line.className = className;
+                line.textContent = text;
+                message.appendChild(line);
+            };
 
-            const sender = type === 'user' ? '👤 You' : '🧠 NEUROSONIC AI';
+            addLine('sender', { user: '👤 You', ai: '🧠 NEUROSONIC AI', system: 'Runtime' }[type]);
+            addLine('text', value);
+            addLine('meta', new Date().toLocaleTimeString());
 
-            div.innerHTML = `
-                <div class="sender">${sender}</div>
-                <div class="text">${text}</div>
-                <div class="meta">
-                    ${type === 'ai' ? '<span class="verified">✅ VERIFIED</span>' : ''}
-                    ${hash ? `<span># ${hash}</span>` : ''}
-                    ${confidence ? `<span>📊 ${confidence}%</span>` : ''}
-                    <span>🕒 ${new Date().toLocaleTimeString()}</span>
-                </div>
-                ${trace ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:9px;color:var(--text-muted);"><span>🧭 trace:${trace.trace_id || 'n/a'}</span><span>⚙️ engine:${trace.engine || 'n/a'}</span><span>⏱ ${Math.round(trace.elapsed_ms || 0)}ms</span><span>🔁 echo:${trace.echo_detected ? 'yes' : 'no'}</span></div>` : ''}
-                ${verification ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:9px;color:var(--text-muted);"><span>🔐 integrity:${verification.integrity_verified ? 'ok' : 'fail'}</span><span>📚 source:${verification.source_verified ? 'ok' : 'fail'}</span><span>🧠 reasoning:${verification.reasoning_validated ? 'ok' : 'degraded'}</span></div>` : ''}
-                ${sources && sources.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${sources.map(s => `<span style="font-size:9px;color:var(--accent-cyan);padding:1px 6px;background:var(--bg-primary);border-radius:4px;">📚 ${s}</span>`).join('')}</div>` : ''}
-            `;
+            if (type === 'ai') {
+                const trace = result.trace;
+                const details = [result.verification?.source_verified === true
+                    ? 'Sources checked' : 'Generated by model · factual verification unavailable'];
+                if (result.model) details.push(`Model: ${result.model}`);
+                if (trace?.output_hash) details.push(`Response SHA-256: ${trace.output_hash}`);
+                addLine('details', details.join(' · '));
+            }
+            if (result?.trace) {
+                const trace = result.trace;
+                const details = [];
+                if (trace.trace_id) details.push(`Trace: ${trace.trace_id}`);
+                if (trace.engine) details.push(`Engine: ${trace.engine}`);
+                if (Number.isFinite(trace.elapsed_ms)) details.push(`Answer time: ${Math.round(trace.elapsed_ms)} ms`);
+                if (trace.echo_detected === true) details.push('Echo detected');
+                if (details.length) addLine('details', details.join(' · '));
+            }
 
-            container.appendChild(div);
+            container.appendChild(message);
             container.scrollTop = container.scrollHeight;
         }
 
         function clearChat() {
-            document.getElementById('chatMessages').innerHTML = '';
-            addMessage('ai', '🧹 Chat cleared. Ready for new queries.', null, null, [], null, null);
+            pendingChat?.abort();
+            pendingChat = null;
+            document.getElementById('sendButton').disabled = false;
+            document.getElementById('chatMessages').replaceChildren();
+            renderTrace(null);
+            setStatusText('pipelineStatus', 'Ready');
         }
 
         function exportChat() {
             const messages = document.getElementById('chatMessages').innerHTML;
-            const blob = new Blob([messages], { type: 'text/html' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = 'neurosonic_chat.html';
-            a.click();
+            downloadFile('<!doctype html><meta charset="utf-8"><title>Neurosonic chat</title>' + messages,
+                'neurosonic_chat.html', 'text/html');
         }
 
-        function toggleVoice() {
-            const btn = document.querySelector('neuro-think .input .btn-icon');
-            btn.textContent = '🔴';
-            setTimeout(() => {
-                document.getElementById('chatInput').value = 'Cila është struktura e HVO Memory?';
-                sendMessage();
-                btn.textContent = '🎤';
-            }, 2000);
+        function downloadFile(content, filename, contentType) {
+            const blob = new Blob([content], { type: contentType });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 0);
         }
 
         // ====================================================================
@@ -1458,12 +1521,12 @@
                     gram = runtime.gram;
                     if (!health || !stats || !genome) throw new Error('Incomplete runtime snapshot');
                 } catch (error) {
-                    setStatusText('statusHeartbeat', '⚡ offline');
-                    setStatusText('statusPing', 'offline');
+                    setStatusText('statusHeartbeat', 'Status API: offline');
+                    setStatusText('badgeThink', '—');
+                    setStatusText('introIntegrity', 'DNA integrity unavailable');
                     setStatusText('statusTide', 'offline');
-                    setStatusText('statusHash', '# offline');
-                    setStatusText('statusHashBottom', 'offline');
-                    setStatusText('introHash', '# offline');
+                    setStatusText('statusHash', 'DNA hash unavailable');
+                    setStatusText('introHash', 'DNA hash unavailable');
                     setStatusText('introDate', `🕒 ${new Date().toLocaleString()}`);
                     const dot = document.getElementById('statusDot');
                     if (dot) dot.className = 'dot';
@@ -1475,30 +1538,29 @@
                 const isLightningOnline = Boolean(health.lightning_service);
                 const dot = document.getElementById('statusDot');
                 if (dot) dot.className = isLightningOnline ? 'dot online' : 'dot';
-                setStatusText('statusOnlineText', isLightningOnline ? 'Online' : 'Degraded');
-                setStatusText('statusHeart', `${ping}ms`);
-                setStatusText('statusHeartbeat', `⚡ ${ping}ms`);
-                setStatusText('statusPing', `${ping}ms`);
+                setStatusText('statusOnlineText', isLightningOnline && health.llm_service === true ? 'Online' : 'Degraded');
+                setStatusText('statusHeartbeat', `Status API: ${ping} ms`);
+                setStatusText('badgeThink', health.llm_service === true && isLightningOnline ? 'Ready' : 'Unavailable');
+                setStatusText('introIntegrity', health.dna_integrity === true ? 'DNA integrity OK' : 'DNA integrity unavailable or failed');
                 setStatusText('statusTide', isLightningOnline ? 'online' : 'degraded');
 
-                const hashToken = String(Math.floor(Number(health.timestamp) || 0)).slice(-8);
-                setStatusText('statusHash', `# ${hashToken}`);
-                setStatusText('statusHashBottom', hashToken);
-                setStatusText('introHash', `# ${hashToken}`);
+                const dnaHash = health.dna_hash ? `DNA: ${health.dna_hash}` : 'DNA hash unavailable';
+                setStatusText('statusHash', dnaHash);
+                setStatusText('introHash', dnaHash);
                 setStatusText('introDate', `🕒 ${new Date(Number(health.timestamp) * 1000).toLocaleString()}`);
                 window.NEUROSONIC_RUNTIME_VERSION = health.api_version || '—';
                 setStatusText('settingsVersion', window.NEUROSONIC_RUNTIME_VERSION);
                 setStatusText('runtimeVersion', `Neurosonic AI OE ${window.NEUROSONIC_RUNTIME_VERSION}`);
 
                 const errors = Number(stats.errors || 0);
-                setStatusText('statCpu', `${Math.round(stats.average_scan_time_ms || 0)}ms`);
-                setStatusText('statGpu', `${Math.round(stats.average_process_time_ms || 0)}ms`);
-                setStatusText('statMemory', `${Math.round(stats.average_print_time_ms || 0)}ms`);
+                setStatusText('statCpu', stats.total_scans > 0 ? `${Math.round(stats.average_scan_time_ms)} ms` : '—');
+                setStatusText('statGpu', stats.total_processes > 0 ? `${Math.round(stats.average_process_time_ms)} ms` : '—');
+                setStatusText('statMemory', stats.total_prints > 0 ? `${Math.round(stats.average_print_time_ms)} ms` : '—');
                 setStatusText('statTrust', String(errors));
-                setStatusText('statTasks', String((stats.total_processes || 0) + (stats.total_scans || 0)));
+                setStatusText('statTasks', String(stats.total_scans + stats.total_processes + stats.total_prints + stats.total_pipelines + stats.total_batches));
 
                 if (genome.categories) {
-                    const categoryCount = Object.keys(genome.categories).length;
+                    const communicationCount = Array.isArray(genome.categories.communication) ? genome.categories.communication.length : 0;
                     const agentCount = Array.isArray(genome.categories.agent) ? genome.categories.agent.length : 0;
                     const marketplaceCount = Array.isArray(genome.categories.economy)
                         ? genome.categories.economy.length
@@ -1506,7 +1568,7 @@
                     const labsCount = Array.isArray(genome.categories.ai) ? genome.categories.ai.length : 0;
                     setStatusText('statAgents', String(agentCount));
                     setStatusText('badgeAgents', String(agentCount));
-                    setStatusText('badgeNodes', String(categoryCount));
+                    setStatusText('badgeNodes', String(communicationCount));
                     setStatusText('badgeLabs', String(labsCount));
                     setStatusText('badgeMarketplace', String(marketplaceCount));
                     setStatusText('introAgentsActive', `🤖 Registered agents: ${agentCount}`);

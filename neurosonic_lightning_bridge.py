@@ -19,10 +19,12 @@ Komponentet reale:
 import hashlib
 import json
 import os
+import sqlite3
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import closing
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -92,7 +94,7 @@ class NeurosonicLightningBridge:
         POST /api/v1/batch
     """
 
-    def __init__(self, base_url: str | None = None, dna=None, genome=None):
+    def __init__(self, base_url: str | None = None, dna=None, genome=None, state_db: str | None = None):
         configured_url = (
             base_url
             or os.environ.get("LIGHTNING_SPP_URL")
@@ -104,17 +106,18 @@ class NeurosonicLightningBridge:
         self.scan_cache = {}
         self.process_cache = {}
         self.print_cache = {}
-        self.statistics = {
-            "total_scans": 0,
-            "total_processes": 0,
-            "total_prints": 0,
-            "total_pipelines": 0,
-            "total_batches": 0,
-            "average_scan_time": 0.0,
-            "average_process_time": 0.0,
-            "average_print_time": 0.0,
-            "errors": 0,
-        }
+        self.state_db = state_db
+        self._operation_totals: dict[str, tuple[int, float, int]] = {}
+        if state_db:
+            with closing(sqlite3.connect(state_db)) as db, db:
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS lightning_operation_totals (
+                        operation TEXT PRIMARY KEY,
+                        attempts INTEGER NOT NULL,
+                        elapsed REAL NOT NULL,
+                        errors INTEGER NOT NULL
+                    )
+                """)
         self.service_available = self._check_health()
         print(" Neurosonic-Lightning Bridge inicializuar")
         print(f"    Target: {self.base_url}")
@@ -224,14 +227,10 @@ class NeurosonicLightningBridge:
             )
 
         elapsed = time.time() - start_time
-        self.statistics["total_scans"] += 1
-        n = self.statistics["total_scans"]
-        self.statistics["average_scan_time"] = (
-            self.statistics["average_scan_time"] * (n - 1) + elapsed
-        ) / n
+        failed = "error" in result or result.get("status", "error") == "error"
+        self._record_operation("scan", elapsed, failed)
 
-        if "error" in result:
-            self.statistics["errors"] += 1
+        if failed:
             return LightningResult(
                 id=scan_id,
                 status="error",
@@ -239,7 +238,7 @@ class NeurosonicLightningBridge:
                 hash="",
                 timestamp=time.time(),
                 source=source,
-                error=result["error"],
+                error=result.get("error") or "Lightning operation failed",
             )
 
         response_hash = result.get("hash") or hashlib.sha256(
@@ -307,14 +306,10 @@ class NeurosonicLightningBridge:
             result = self._request("/api/v1/process", payload)
 
         elapsed = time.time() - start_time
-        self.statistics["total_processes"] += 1
-        n = self.statistics["total_processes"]
-        self.statistics["average_process_time"] = (
-            self.statistics["average_process_time"] * (n - 1) + elapsed
-        ) / n
+        failed = "error" in result or result.get("status", "error") == "error"
+        self._record_operation("process", elapsed, failed)
 
-        if "error" in result:
-            self.statistics["errors"] += 1
+        if failed:
             return LightningResult(
                 id=process_id,
                 status="error",
@@ -322,7 +317,7 @@ class NeurosonicLightningBridge:
                 hash="",
                 timestamp=time.time(),
                 source=engine.value,
-                error=result["error"],
+                error=result.get("error") or "Lightning operation failed",
             )
 
         response_hash = result.get("hash") or hashlib.sha256(
@@ -377,14 +372,10 @@ class NeurosonicLightningBridge:
         )
 
         elapsed = time.time() - start_time
-        self.statistics["total_prints"] += 1
-        n = self.statistics["total_prints"]
-        self.statistics["average_print_time"] = (
-            self.statistics["average_print_time"] * (n - 1) + elapsed
-        ) / n
+        failed = "error" in result or result.get("status", "error") == "error"
+        self._record_operation("print", elapsed, failed)
 
-        if "error" in result:
-            self.statistics["errors"] += 1
+        if failed:
             return LightningResult(
                 id=print_id,
                 status="error",
@@ -392,7 +383,7 @@ class NeurosonicLightningBridge:
                 hash="",
                 timestamp=time.time(),
                 source=quality.value,
-                error=result["error"],
+                error=result.get("error") or "Lightning operation failed",
             )
 
         response_hash = result.get("hash") or hashlib.sha256(
@@ -449,10 +440,8 @@ class NeurosonicLightningBridge:
         )
 
         total_time = time.time() - start_time
-        self.statistics["total_pipelines"] += 1
-
-        if "error" in result:
-            self.statistics["errors"] += 1
+        failed = "error" in result or result.get("status", "error") == "error"
+        self._record_operation("pipeline", total_time, failed)
 
         return {
             "pipeline_id": pipeline_id,
@@ -482,7 +471,8 @@ class NeurosonicLightningBridge:
         result = self._request("/api/v1/batch", {"sources": sources})
 
         total_time = time.time() - start_time
-        self.statistics["total_batches"] += 1
+        failed = "error" in result or result.get("status", "error") == "error"
+        self._record_operation("batch", total_time, failed)
 
         return {
             "batch_id": batch_id,
@@ -497,21 +487,45 @@ class NeurosonicLightningBridge:
     # STATISTICS
     # ========================================================================
 
+    def _record_operation(self, operation: str, elapsed: float, failed: bool) -> None:
+        if self.state_db:
+            with closing(sqlite3.connect(self.state_db)) as db, db:
+                db.execute("""
+                    INSERT INTO lightning_operation_totals VALUES (?, 1, ?, ?)
+                    ON CONFLICT(operation) DO UPDATE SET
+                        attempts = attempts + 1, elapsed = elapsed + excluded.elapsed,
+                        errors = errors + excluded.errors
+                """, (operation, elapsed, int(failed)))
+        else:
+            attempts, total, errors = self._operation_totals.get(operation, (0, 0.0, 0))
+            self._operation_totals[operation] = (attempts + 1, total + elapsed, errors + int(failed))
+
     def get_statistics(self) -> dict[str, Any]:
-        """Statistikat e integrimit"""
-        return {
-            "total_scans": self.statistics["total_scans"],
-            "total_processes": self.statistics["total_processes"],
-            "total_prints": self.statistics["total_prints"],
-            "total_pipelines": self.statistics["total_pipelines"],
-            "total_batches": self.statistics["total_batches"],
-            "average_scan_time_ms": self.statistics["average_scan_time"] * 1000,
-            "average_process_time_ms": self.statistics["average_process_time"] * 1000,
-            "average_print_time_ms": self.statistics["average_print_time"] * 1000,
-            "errors": self.statistics["errors"],
+        """Return observed Lightning bridge attempts and latency."""
+        totals = dict(self._operation_totals)
+        if self.state_db:
+            with closing(sqlite3.connect(self.state_db)) as db:
+                totals = {
+                    operation: (attempts, elapsed, errors)
+                    for operation, attempts, elapsed, errors in db.execute(
+                        "SELECT operation, attempts, elapsed, errors FROM lightning_operation_totals"
+                    )
+                }
+        stats: dict[str, Any] = {
+            "errors": sum(row[2] for row in totals.values()),
             "service_available": self.service_available,
             "base_url": self.base_url,
+            "scope": "deployment" if self.state_db else "process",
         }
+        for operation, plural in (
+            ("scan", "scans"), ("process", "processes"), ("print", "prints"),
+            ("pipeline", "pipelines"), ("batch", "batches"),
+        ):
+            attempts, elapsed, _ = totals.get(operation, (0, 0.0, 0))
+            stats[f"total_{plural}"] = attempts
+            if operation in ("scan", "process", "print"):
+                stats[f"average_{operation}_time_ms"] = elapsed * 1000 / attempts if attempts else 0.0
+        return stats
 
     def get_profile(self) -> dict[str, Any]:
         """Kthen profilin e bridge"""

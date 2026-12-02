@@ -72,8 +72,9 @@ app.add_middleware(
 dna = NeurosonicDNA()
 genome = NeurosonicGenome()
 matrix = NeurosonicCompatibilityMatrix(dna, genome)
-evolution = NeurosonicEvolutionEngine(dna, genome)
-bridge = NeurosonicLightningBridge(dna=dna, genome=genome)
+state_db = os.environ.get("NEUROSONIC_STATE_DB")
+evolution = NeurosonicEvolutionEngine(dna, genome, state_db=state_db)
+bridge = NeurosonicLightningBridge(dna=dna, genome=genome, state_db=state_db)
 llm_bridge = OllamaBridge()
 selten_analyzer = SeltenDatenAnalyzer()
 pliris_filter = PlirisDatenFilter()
@@ -517,6 +518,7 @@ async def health():
         "status": "healthy",
         "timestamp": time.time(),
         "dna_integrity": dna._hash == dna._compute_dna_hash(),
+        "dna_hash": dna._hash,
         "genome_packages": len(genome.packages),
         "lightning_service": lightning_service,
         "llm_service": llm_service,
@@ -802,10 +804,7 @@ async def propose_change(req: EvolutionProposeRequest):
 
 @app.get("/api/evolution/proposals")
 async def get_proposals():
-    return {
-        "proposals": evolution.get_proposals_summary(),
-        "stats": evolution.get_stats(),
-    }
+    return evolution.get_proposals_snapshot()
 
 
 @app.post("/api/ui/design")
@@ -1380,14 +1379,15 @@ _SHELL_THINK_SYSTEM_PROMPT = (
     "answer. Match the depth of your answer to the complexity of the question: "
     "a quick question deserves a quick, clear answer; a hard problem deserves a "
     "thorough one. "
-    "Always reply in English, regardless of what language the user writes in - "
-    "this product is used by a global, English-speaking audience."
+    "Reply in the user’s language unless they ask for another. When asked to analyze "
+    "a specific system or policy without the relevant evidence, ask for that evidence."
 )
 
 
 @app.post("/api/shell/think")
 async def shell_think(req: ShellThinkRequest):
     started_at = time.time()
+    started_counter = time.perf_counter()
     trace_id = uuid.uuid4().hex
     prompt = req.prompt.strip()
     input_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest() if prompt else ""
@@ -1401,7 +1401,7 @@ async def shell_think(req: ShellThinkRequest):
     )
 
     if not prompt:
-        elapsed_ms = (time.time() - started_at) * 1000
+        elapsed_ms = (time.perf_counter() - started_counter) * 1000
         pipeline_trace.append(
             _trace_step(
                 step="ui_prompt",
@@ -1445,9 +1445,9 @@ async def shell_think(req: ShellThinkRequest):
         )
     )
 
-    bridge_started = time.time()
+    bridge_started = time.perf_counter()
     result = bridge.process(prompt, selected_engine, True)
-    bridge_elapsed_ms = (time.time() - bridge_started) * 1000
+    bridge_elapsed_ms = (time.perf_counter() - bridge_started) * 1000
     pipeline_trace.append(
         _trace_step(
             step="bridge_process",
@@ -1461,7 +1461,7 @@ async def shell_think(req: ShellThinkRequest):
         )
     )
 
-    elapsed_ms = (time.time() - started_at) * 1000
+    elapsed_ms = (time.perf_counter() - started_counter) * 1000
 
     if result.error or result.status == "error":
         pipeline_trace.extend(
@@ -1565,7 +1565,7 @@ async def shell_think(req: ShellThinkRequest):
                 "echo_detected": False,
                 "pipeline": pipeline_trace,
             },
-            "sources": [bridge.base_url],
+            "sources": [],
         }
 
     _engine_gen_params = _generation_params_for_engine(selected_engine)
@@ -1595,7 +1595,7 @@ async def shell_think(req: ShellThinkRequest):
     provider, model, generated_tokens = llm_result.provider, llm_result.model, llm_result.tokens
     has_non_empty_output = bool(output_text.strip())
     reasoning_validated = has_non_empty_output and not echo_detected and not llm_result.error
-    elapsed_ms = (time.time() - started_at) * 1000
+    elapsed_ms = (time.perf_counter() - started_counter) * 1000
 
     if not reasoning_validated:
         execution_status = "degraded" if echo_detected else "failed"
@@ -1704,8 +1704,8 @@ async def shell_think(req: ShellThinkRequest):
             "timestamp": time.time(),
             "verified": False,
             "verification": {
-                "integrity_verified": bool(result.hash),
-                "source_verified": True,
+                "integrity_verified": False,
+                "source_verified": False,
                 "reasoning_validated": False,
             },
             "trace": {
@@ -1719,7 +1719,7 @@ async def shell_think(req: ShellThinkRequest):
                 "echo_detected": echo_detected,
                 "pipeline": pipeline_trace,
             },
-            "sources": [bridge.base_url, "dna:" + dna._hash],
+            "sources": [],
         }
 
     pipeline_trace.extend(
@@ -1783,10 +1783,11 @@ async def shell_think(req: ShellThinkRequest):
                 step="validator",
                 component="pipeline.validator",
                 entered=True,
-                status="ok" if result.hash else "degraded",
+                status="ok",
                 duration_ms=0,
                 input_hash_value=output_hash,
-                output_hash_value=result.hash or output_hash,
+                output_hash_value=output_hash,
+                details={"checks": ["non_empty_output", "anti_echo"]},
             ),
             _trace_step(
                 step="response",
@@ -1794,15 +1795,12 @@ async def shell_think(req: ShellThinkRequest):
                 entered=True,
                 status="ok",
                 duration_ms=0,
-                input_hash_value=result.hash or output_hash,
+                input_hash_value=output_hash,
                 output_hash_value=output_hash,
                 details={"length": len(output_text)},
             ),
         ]
     )
-
-    integrity_verified = bool(result.hash)
-    source_verified = True
 
     return {
         "success": True,
@@ -1818,10 +1816,10 @@ async def shell_think(req: ShellThinkRequest):
         "generated_tokens": generated_tokens,
         "latency_ms": elapsed_ms,
         "timestamp": time.time(),
-        "verified": integrity_verified,
+        "verified": False,
         "verification": {
-            "integrity_verified": integrity_verified,
-            "source_verified": source_verified,
+            "integrity_verified": False,
+            "source_verified": False,
             "reasoning_validated": reasoning_validated,
         },
         "trace": {
@@ -1835,7 +1833,7 @@ async def shell_think(req: ShellThinkRequest):
             "echo_detected": echo_detected,
             "pipeline": pipeline_trace,
         },
-        "sources": [bridge.base_url, "dna:" + dna._hash],
+        "sources": [],
     }
 
 

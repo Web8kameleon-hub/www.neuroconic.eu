@@ -63,3 +63,30 @@ def test_xcl_engine_generation_params_are_fully_deterministic() -> None:
     params = backend_main._generation_params_for_engine(ProcessingEngine.XCL)
 
     assert params == {"temperature": 0.0, "top_p": 1.0}
+
+
+def test_generated_answer_does_not_inherit_lightning_hash_or_source_verification(monkeypatch):
+    import asyncio
+    import hashlib
+
+    from neurosonic_lightning_bridge import LightningResult
+    from neurosonic_llm_bridge import LLMResult
+
+    monkeypatch.setattr(
+        backend_main.bridge, "process",
+        lambda *args: LightningResult("process-id", "processed", "input", "bridge-hash", 0, "bridge"),
+    )
+    monkeypatch.setattr(
+        backend_main.llm_bridge, "generate",
+        lambda *args, **kwargs: LLMResult("Hello!", "ollama", "test-model", 5),
+    )
+
+    result = asyncio.run(backend_main.shell_think(backend_main.ShellThinkRequest(prompt="hi")))
+
+    assert result["success"] is True
+    assert result["verified"] is False
+    assert result["verification"]["source_verified"] is False
+    assert result["verification"]["integrity_verified"] is False
+    assert result["sources"] == []
+    assert result["trace"]["output_hash"] == hashlib.sha256(b"Hello!").hexdigest()
+    assert any(step["step"] == "memory" and not step["entered"] for step in result["trace"]["pipeline"])

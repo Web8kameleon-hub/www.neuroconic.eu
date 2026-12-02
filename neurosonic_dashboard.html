@@ -309,40 +309,24 @@
         </div>
     </div>
     <script>
-                let API_BASE = typeof window.NEUROSONIC_API_BASE === 'string' ? window.NEUROSONIC_API_BASE : '';
-                    if (!API_BASE && (window.location.port === '5500' || window.location.port === '5501')) {
-                        API_BASE = 'http://127.0.0.1:8000';
-                    }
-                function getApiCandidates() {
-                    const candidates = [];
-                    const add = (v) => { if (typeof v === 'string' && !candidates.includes(v)) candidates.push(v); };
-                    add(API_BASE);
-                    add('http://127.0.0.1:8000');
-                    add('http://localhost:8000');
-                    add('');
-                    return candidates;
-                }
-                async function apiRequest(endpoint, options) {
-                    let lastError = null;
-                    for (const base of getApiCandidates()) {
-                        const url = (base || '') + endpoint;
-                        try {
-                            const response = await fetch(url, options);
-                            if (!response.ok) {
-                                if ((response.status === 404 || response.status === 501) && base === '') {
-                                    lastError = new Error(`HTTP ${response.status}`);
-                                    continue;
-                                }
-                                throw new Error(`HTTP ${response.status}`);
-                            }
-                            API_BASE = base;
-                            return await response.json();
-                        } catch (error) {
-                            lastError = error;
-                        }
-                    }
-                    throw lastError || new Error('Failed to fetch');
-                }
+        const localPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+            && ['5500', '5501'].includes(window.location.port);
+        const apiBase = typeof window.NEUROSONIC_API_BASE === 'string'
+            ? window.NEUROSONIC_API_BASE
+            : localPreview ? 'http://127.0.0.1:8000' : '';
+
+        async function apiRequest(endpoint, options) {
+            const response = await fetch(apiBase + endpoint, options);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        }
+
+        function escapeText(value) {
+            const node = document.createElement('span');
+            node.textContent = String(value ?? '—');
+            return node.innerHTML;
+        }
+
         function showToast(title, message, type='success') {
             const t=document.getElementById('toast');t.className='toast '+type;
             document.getElementById('toastTitle').textContent=title;
@@ -371,10 +355,10 @@
                 for(const r of rules){const n=r.name||r.id,desc=r.description||(r.mandatory?'🔒 Mandatory':r.priority?`Priority: ${r.priority}`:'');
                 h+=`<div class="rule-item"><span class="rule-id">${r.id}</span><span class="rule-name">${n}</span>${desc?`<span class="rule-desc">- ${desc}</span>`:''}</div>`;}
             h+=`</div>`;}c.innerHTML=h;document.getElementById('statRules').textContent=d.stats.total_rules;}
-            catch(e){c.innerHTML=`<div class="error">❌ Failed: ${e.message}</div>`;}}
+            catch(e){c.innerHTML=`<div class="error">❌ Failed: ${escapeText(e.message)}</div>`;}}
         async function loadGenome(){try{const d=await apiGet('/api/genome');
             const tb=document.querySelector('#genomeTableBody tbody');
-            tb.innerHTML=d.packages.slice(0,30).map(p=>`<tr><td style="font-family:var(--font-mono);font-size:0.75rem;">${p.id}</td><td><strong>${p.name}</strong></td><td><span class="tag tag-${p.category}">${p.category}</span></td><td>${p.version}</td><td style="font-size:0.75rem;">${p.dependencies.join(', ')||'-'}</td></tr>`).join('');
+            tb.innerHTML=d.packages.slice(0,30).map(p=>`<tr><td style="font-family:var(--font-mono);font-size:0.75rem;">${escapeText(p.id)}</td><td><strong>${p.name}</strong></td><td><span class="tag tag-${p.category}">${p.category}</span></td><td>${p.version}</td><td style="font-size:0.75rem;">${p.dependencies.join(', ')||'-'}</td></tr>`).join('');
             const cc=document.getElementById('categoriesContent');let ch='';
             for(const[cat,pkgs]of Object.entries(d.categories)){ch+=`<div class="rule-category"><h3>${cat.toUpperCase()} (${pkgs.length})</h3>${pkgs.map(id=>{const p=d.packages.find(x=>x.id===id);return `<div class="rule-item"><span class="rule-id">${id}</span><span class="rule-name">${p?p.name:id}</span></div>`;}).join('')}</div>`;}
             cc.innerHTML=ch;}catch(e){console.error(e);}}
@@ -382,60 +366,64 @@
             r.innerHTML='<span class="loading"></span> Verifying...';
             try{const c=JSON.parse(document.getElementById('modConfig').value);
             const d=await apiPost('/api/compatibility/verify',{module_id:document.getElementById('modId').value,config:c});
-            const s=d.compatible?'✅ INSTALL ALLOWED':'❌ INSTALL = BLOCKED';
-            r.innerHTML=`<div class="${d.compatible?'success':'error'}">${s}</div><div>Score: ${d.score.toFixed(0)}%</div><div>Hash: ${d.hash}</div>${d.violations.length?'<br><strong>Violations:</strong>\n'+d.violations.map(v=>'  ❌ '+v).join('\n'):''}<br><br><strong>Checks:</strong>${Object.entries(d.checks).map(([k,v])=>'\n  '+(v?'✅':'❌')+' '+k).join('')}`;
+            const s=d.compatible?'✅ Manifest checks passed':'❌ Manifest checks failed';
+            r.innerHTML=`<div class="${d.compatible?'success':'error'}">${s}</div><div>Manifest checks passed: ${d.score.toFixed(0)}%</div><div>Hash: ${d.hash}</div>${d.violations.length?'<br><strong>Violations:</strong>\n'+d.violations.map(v=>'  ❌ '+escapeText(v)).join('\n'):''}<br><br><strong>Checks:</strong>${Object.entries(d.checks).map(([k,v])=>'\n  '+(v?'✅':'❌')+' '+k).join('')}`;
             showToast('Verification',d.compatible?'Module compatible!':'Module blocked!',d.compatible?'success':'error');}
-            catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function analyzeArchitecture(){const r=document.getElementById('analysisResult');
             r.innerHTML='<span class="loading"></span> Analyzing...';
             try{const d=await apiGet('/api/evolution/analyze');
-            let h=`<div class="success">✅ DNA Integrity: ${d.dna_integrity}</div><div>Genome Coverage: ${d.genome_coverage.coverage_percent.toFixed(0)}%</div><div>Total Packages: ${d.genome_coverage.total_packages}</div><br><strong>Suggestions:</strong>`;
+            let h=`<div class="success">✅ DNA Integrity: ${d.dna_integrity}</div><div>Required genome categories present: ${d.genome_coverage.coverage_percent.toFixed(0)}%</div><div>Total Packages: ${d.genome_coverage.total_packages}</div><br><strong>Suggestions:</strong>`;
             d.optimization_suggestions.forEach(s=>h+=`\n  💡 ${s}`);
-            if(d.potential_conflicts.length){h+=`<br><br><strong>⚠️ Conflicts:</strong>`;d.potential_conflicts.forEach(c=>h+=`\n  <span class="${c.severity==='high'?'error':'warning'}">[${c.severity}]</span> ${c.description}`);}
-            else h+=`\n  ✅ No conflicts found`;
+            if(d.potential_conflicts.length){h+=`<br><br><strong>⚠️ Conflicts:</strong>`;d.potential_conflicts.forEach(c=>h+=`\n  <span class="${c.severity==='high'?'error':'warning'}">[${c.severity}]</span> ${escapeText(c.description)}`);}
+            else h+=`\n  ✅ No conflicts found in the registry checks`;
             r.innerHTML=h;showToast('Analysis',`Coverage: ${d.genome_coverage.coverage_percent.toFixed(0)}%`);}
-            catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function proposeChange(){const r=document.getElementById('proposeResult');
             r.innerHTML='<span class="loading"></span> Proposing...';
             try{const d=await apiPost('/api/evolution/propose',{description:document.getElementById('propDesc').value,category:document.getElementById('propCat').value,impact_level:document.getElementById('propImpact').value});
-            r.innerHTML=`<div class="success">✅ Proposal: ${d.id}</div><div>Status: ${d.status}</div><div>Feasibility: ${(d.analysis.feasibility*100).toFixed(0)}%</div><div>DNA Impact: ${d.analysis.dna_impact}</div>`;
-            showToast('Proposal Created',d.id);}catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            r.innerHTML=`<div class="success">✅ Proposal: ${escapeText(d.id)}</div><div>Status: ${d.status}</div><div>Rule-based feasibility estimate: ${(d.analysis.feasibility*100).toFixed(0)}%</div><div>Estimated DNA impact: ${d.analysis.dna_impact}</div>`;
+            showToast('Proposal Created',d.id);}catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function loadProposals(){const r=document.getElementById('proposalsResult');
             r.innerHTML='<span class="loading"></span> Loading...';
             try{const d=await apiGet('/api/evolution/proposals');
             let h=`<div class="success">Total: ${d.stats.total_proposals}</div><div>Approved: ${d.stats.approved_proposals} | Rejected: ${d.stats.rejected_proposals} | Pending: ${d.stats.pending_proposals}</div>`;
-            if(d.proposals.length){h+=`<br><strong>Recent:</strong>`;d.proposals.forEach(p=>h+=`\n  📝 ${p.id}: ${p.description.substring(0,60)}... [${p.status}]`);}
-            r.innerHTML=h;}catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            if(d.proposals.length){h+=`<br><strong>Recent:</strong>`;d.proposals.forEach(p=>h+=`\n  📝 ${escapeText(p.id)}: ${escapeText(p.description)} [${escapeText(p.status)}]`);}
+            r.innerHTML=h;}catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function lightningScan(){const r=document.getElementById('scanResult');r.innerHTML='<span class="loading"></span> Scanning...';
             try{const d=await apiPost('/api/lightning/scan',{source:document.getElementById('scanSource').value,mode:document.getElementById('scanMode').value});
-                r.innerHTML = `<div class="${d.status === 'completed' || d.status === 'success' || d.status === 'scanned' ? 'success' : 'warning'}">Status: ${d.status}</div><div>ID: ${d.id}</div>${d.confidence == null ? '' : `<div>Confidence: ${(d.confidence * 100).toFixed(1)}%</div>`}${d.error ? `<div class="error">Error: ${d.error}</div>` : ''}`;
+                r.innerHTML = `<div class="${d.status === 'completed' || d.status === 'success' || d.status === 'scanned' ? 'success' : 'warning'}">Status: ${d.status}</div><div>ID: ${escapeText(d.id)}</div>${d.confidence == null ? '' : `<div>Confidence: ${(d.confidence * 100).toFixed(1)}%</div>`}${d.error ? `<div class="error">Error: ${escapeText(d.error)}</div>` : ''}`;
             }
-            catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function lightningProcess(){const r=document.getElementById('processResult');r.innerHTML='<span class="loading"></span> Processing...';
             try{const d=await apiPost('/api/lightning/process',{data:document.getElementById('procData').value,engine:document.getElementById('procEngine').value});
-                r.innerHTML = `<div class="${d.status === 'completed' || d.status === 'success' || d.status === 'processed' ? 'success' : 'warning'}">Status: ${d.status}</div><div>ID: ${d.id}</div>${d.confidence == null ? '' : `<div>Confidence: ${(d.confidence * 100).toFixed(1)}%</div>`}${d.error ? `<div class="error">Error: ${d.error}</div>` : ''}`;
+                r.innerHTML = `<div class="${d.status === 'completed' || d.status === 'success' || d.status === 'processed' ? 'success' : 'warning'}">Status: ${d.status}</div><div>ID: ${escapeText(d.id)}</div>${d.confidence == null ? '' : `<div>Confidence: ${(d.confidence * 100).toFixed(1)}%</div>`}${d.error ? `<div class="error">Error: ${escapeText(d.error)}</div>` : ''}`;
             }
-            catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function lightningPrint(){const r=document.getElementById('printResult');r.innerHTML='<span class="loading"></span> Printing...';
             try{const d=await apiPost('/api/lightning/print',{data:document.getElementById('printData').value,quality:document.getElementById('printQuality').value});
-            r.innerHTML=`<div class="${d.status==='completed'||d.status==='success'?'success':'warning'}">Status: ${d.status}</div><div>ID: ${d.id}</div><div>Source: ${d.source}</div>${d.error?`<div class="error">Error: ${d.error}</div>`:''}`;}
-            catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            r.innerHTML=`<div class="${d.status==='completed'||d.status==='success'?'success':'warning'}">Status: ${d.status}</div><div>ID: ${escapeText(d.id)}</div><div>Source: ${d.source}</div>${d.error?`<div class="error">Error: ${escapeText(d.error)}</div>`:''}`;}
+            catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function lightningPipeline(){const r=document.getElementById('pipelineResult');r.innerHTML='<span class="loading"></span> Pipeline...';
             try{const d=await apiPost('/api/lightning/pipeline',{source:document.getElementById('pipeSource').value});
             r.innerHTML=`<div class="${d.status==='completed'||d.status==='success'?'success':'warning'}">Status: ${d.status}</div><div>Pipeline ID: ${d.pipeline_id}</div><div>Time: ${d.total_time_ms.toFixed(1)}ms</div>`;
-            showToast('Pipeline',`Time: ${d.total_time_ms.toFixed(1)}ms`);}catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            showToast('Pipeline',`Time: ${d.total_time_ms.toFixed(1)}ms`);}catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
         async function loadLightningStats(){const r=document.getElementById('statsResult');r.innerHTML='<span class="loading"></span> Loading...';
             try{const d=await apiGet('/api/lightning/stats');
-            r.innerHTML=`<div class="success">Service: ${d.service_available?'✅ Online':'⭕ Offline'}</div><div>Scans: ${d.total_scans}</div><div>Processes: ${d.total_processes}</div><div>Prints: ${d.total_prints}</div><div>Pipelines: ${d.total_pipelines}</div><div>Avg Scan: ${d.average_scan_time_ms.toFixed(1)}ms</div><div>Avg Process: ${d.average_process_time_ms.toFixed(1)}ms</div><div>Errors: ${d.errors}</div>`;}
-            catch(e){r.innerHTML=`<span class="error">❌ Error: ${e.message}</span>`;}}
+            r.innerHTML=`<div class="success">Service: ${d.service_available?'✅ Online':'⭕ Offline'}</div><div>Scope: ${d.scope === 'deployment' ? 'Backend deployment' : 'Backend process'} · Requests received by the bridge</div><div>Scan attempts: ${d.total_scans}</div><div>Process attempts: ${d.total_processes}</div><div>Print attempts: ${d.total_prints}</div><div>Pipeline attempts: ${d.total_pipelines}</div><div>Avg Scan: ${d.total_scans > 0 ? d.average_scan_time_ms.toFixed(1) + ' ms' : '—'}</div><div>Avg Process: ${d.total_processes > 0 ? d.average_process_time_ms.toFixed(1) + ' ms' : '—'}</div><div>Errors: ${d.errors}</div>`;}
+            catch(e){r.innerHTML=`<span class="error">❌ Error: ${escapeText(e.message)}</span>`;}}
             async function runShellThink() {
                 const r = document.getElementById('shellThinkResult'); r.innerHTML = '<span class="loading"></span> Thinking...';
                 try {
                     const p = { prompt: document.getElementById('shellPrompt').value, task_type: document.getElementById('shellTaskType').value };
                     const eng = document.getElementById('shellEngineOverride').value; if (eng) p.engine = eng;
                     const d = await apiPost('/api/shell/think', p);
-                    r.innerHTML = `<div class="${d.success ? 'success' : 'warning'}">Status: ${d.status}</div><div>Engine: ${d.engine || '-'}</div><div>Latency: ${(d.latency_ms || 0).toFixed ? d.latency_ms.toFixed(1) : d.latency_ms}ms</div><div>Response: ${d.response || d.error || ''}</div>`;
-                } catch (e) { r.innerHTML = `<span class="error">❌ Error: ${e.message}</span>`; }
+                    const elapsed = Number.isFinite(d.latency_ms) ? d.latency_ms.toFixed(1) + ' ms' : '—';
+                    r.innerHTML = `<div class="${d.success ? 'success' : 'warning'}">Status: ${escapeText(d.status)}</div>
+                        <div>Engine: ${escapeText(d.engine)}</div><div>Answer time: ${elapsed}</div>
+                        ${d.success ? '<div>Generated by model · factual verification unavailable</div>' : ''}
+                        <div>Response: ${escapeText(d.response || d.error)}</div>`;
+                } catch (e) { r.innerHTML = `<span class="error">❌ Error: ${escapeText(e.message)}</span>`; }
             }
             async function runSelfLearningCycle() {
                 const r = document.getElementById('selfLearningResult'); r.innerHTML = '<span class="loading"></span> Running cycle...';
@@ -447,7 +435,7 @@
                     const d = await apiPost('/api/self-learning/cycle', p);
                     const e = (d.cycle && d.cycle.engine) ? d.cycle.engine : (d.engine || '-');
                     r.innerHTML = `<div class="${d.success ? 'success' : 'warning'}">Status: ${d.status}</div><div>Engine: ${e}</div><div>Cycle ID: ${d.cycle && d.cycle.id ? d.cycle.id : '-'}</div><div>Total Cycles: ${d.total_cycles ?? '-'}</div>`;
-                } catch (e) { r.innerHTML = `<span class="error">❌ Error: ${e.message}</span>`; }
+                } catch (e) { r.innerHTML = `<span class="error">❌ Error: ${escapeText(e.message)}</span>`; }
             }
         async function init(){await checkHealth();loadDNA();loadGenome();setInterval(checkHealth,10000);}
         init();

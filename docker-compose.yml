@@ -101,6 +101,7 @@ services:
         required: false
     environment:
       NEUROSONIC_MODE: production
+      NEUROSONIC_STATE_DB: /app/memory/runtime.sqlite3
       LIGHTNING_SPP_URL: http://lightning-spp:8080
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
@@ -141,6 +142,7 @@ services:
         required: false
     environment:
       NEUROSONIC_MODE: production
+      NEUROSONIC_STATE_DB: /app/memory/runtime.sqlite3
       LIGHTNING_SPP_URL: http://lightning-spp:8080
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}

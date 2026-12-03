@@ -124,6 +124,8 @@
         }
         .hero h2 { font-size: clamp(28px, 4.2vw, 50px); max-width: 16ch; line-height: 1.04; letter-spacing: -.055em; }
         .hero p { color: var(--text-muted); max-width: 38ch; margin-top: 13px; font-size: 15px; }
+        .starter-prompts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+        .starter-prompts .button { text-align: left; }
         .quick-link { margin-top: 22px; color: var(--accent-strong); font-size: 14px; font-weight: 650; }
         .messages {
             flex: 1; display: grid; align-content: start; gap: 14px;
@@ -171,6 +173,11 @@
         .runtime details { margin-bottom: 12px; }
         .cards { display: grid; gap: 14px; }
         .card > * + * { margin-top: 10px; }
+        .lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+        .lab-list { list-style: none; margin: 0; padding: 0; }
+        .lab-list .card { display: flex; flex-direction: column; align-items: flex-start; }
+        .lab-list .card a { margin-top: auto; padding-top: 10px; }
+        .lab-list .card .lab-state { color: var(--text); overflow-wrap: anywhere; }
         .card p, .card label, .card small { color: var(--text-muted); font-size: 14px; }
         .card input { display: block; max-width: 100%; }
         .card input::file-selector-button {
@@ -264,8 +271,13 @@
                     </div>
                     <div class="conversation">
                         <div class="hero" id="chatWelcome">
-                            <h2>What would you like to explore?</h2>
-                            <p>Ask a question, work through an idea, or review the execution trace for a response.</p>
+                            <h2>Neurosonic AI workspace</h2>
+                            <p>Explore a topic, summarize text, or develop ideas with the Clisonix AI assistant. You can ask follow-up questions and inspect the execution trace.</p>
+                            <div class="starter-prompts" role="group" aria-label="Suggested prompts">
+                                <button class="button" type="button" data-prompt="What is Neurosonic?">What is Neurosonic?</button>
+                                <button class="button" type="button" data-prompt="How can you help me?">How can you help me?</button>
+                                <button class="button" type="button" data-prompt="Explain HVO Memory in Neurosonic in simple terms.">Explain HVO Memory</button>
+                            </div>
                             <a class="quick-link" href="#clinical">Check an EEG file <span aria-hidden="true">↗</span></a>
                         </div>
                         <div class="messages" id="chatMessages" role="log" aria-label="Conversation" tabindex="0" hidden></div>
@@ -414,11 +426,60 @@
         });
 
         NeuroPluginRegistry.register('labs', {
-            title: 'Labs',
-            render: function () {
-                return renderRuntimeCategory('Runtime AI modules', 'ai');
+            title: 'Clisonix City Labs',
+            render() {
+                return `<div class="card">
+                    <p>Browse the Clisonix laboratory network. Each lab has its own workspace.</p>
+                    <div class="actions">
+                        <button class="button" type="button" id="reloadCityLabs">Refresh lab status</button>
+                        <a href="https://www.clisonix.com/labs">Open City Labs in Clisonix</a>
+                    </div>
+                    <p id="cityLabsStatus" role="status">Loading City Labs…</p>
+                </div>
+                <ul class="lab-grid lab-list" id="cityLabsList" aria-label="City Labs"></ul>`;
             }
         });
+
+        let cityLabsRequest = 0;
+
+        async function loadCityLabs() {
+            const status = document.getElementById('cityLabsStatus');
+            const list = document.getElementById('cityLabsList');
+            const button = document.getElementById('reloadCityLabs');
+            const request = ++cityLabsRequest;
+            button.disabled = true;
+            status.textContent = 'Loading City Labs…';
+            list.replaceChildren();
+            try {
+                const snapshot = await apiGet('/api/ui/city-labs');
+                if (request !== cityLabsRequest || !list.isConnected) return;
+                const labs = snapshot.laboratories;
+                for (const lab of labs) {
+                    const card = document.createElement('li');
+                    card.className = 'card';
+                    const title = document.createElement('h2');
+                    title.textContent = lab.name;
+                    const location = document.createElement('p');
+                    location.textContent = `${lab.city}, ${lab.country}`;
+                    const description = document.createElement('p');
+                    description.textContent = lab.function;
+                    const state = document.createElement('p');
+                    state.className = 'lab-state';
+                    const runtime = {healthy: 'Online', degraded: 'Degraded', unavailable: 'Unavailable'}[lab.status] || 'Unverified';
+                    state.textContent = `Runtime: ${runtime} · Analysis: ${lab.analysis_ready ? 'ready' : 'unverified'}`;
+                    const link = document.createElement('a');
+                    link.href = `https://www.clisonix.com/labs/${encodeURIComponent(lab.lab_id)}`;
+                    link.textContent = `Open ${lab.name}`;
+                    card.append(title, location, description, state, link);
+                    list.append(card);
+                }
+                status.textContent = labs.length ? `${labs.length} registered labs` : 'The registry returned no labs.';
+            } catch {
+                if (request === cityLabsRequest) status.textContent = 'City Labs registry unavailable. Refresh to try again.';
+            } finally {
+                if (request === cityLabsRequest) button.disabled = false;
+            }
+        }
 
         NeuroPluginRegistry.register('clinical', {
             title: 'Clinical & Research',
@@ -627,6 +688,10 @@
             const previousView = NeuroPluginRegistry.activePlugin;
             NeuroPluginRegistry.activePlugin = name;
             if (!showThink) NeuroPluginRegistry.render(name, clinical ? clinicalContent : content);
+            if (name === 'labs' && previousView !== name) {
+                document.getElementById('reloadCityLabs').addEventListener('click', loadCityLabs);
+                loadCityLabs();
+            }
             for (const link of nav.querySelectorAll('[data-plugin]')) {
                 if (link.dataset.plugin === name) link.setAttribute('aria-current', 'page');
                 else link.removeAttribute('aria-current');
@@ -761,6 +826,7 @@
                     : result.verification?.source_verified === true
                         ? 'Sources checked' : 'Generated by model · factual verification unavailable'];
                 if (result.intent?.language === 'sq') details.push('Albanian');
+                if (result.intent?.language === 'de') details.push('German');
                 if (result.sources?.includes('/api/genome')) details.push('Genome registry context used');
                 addLine('details', details.join(' · '));
             }
@@ -863,7 +929,7 @@
             renderSystemStatus(Math.round(performance.now() - started));
 
             const active = NeuroPluginRegistry.activePlugin;
-            if (!['think', 'clinical', 'profile'].includes(active)) {
+            if (!['think', 'clinical', 'profile', 'labs'].includes(active)) {
                 NeuroPluginRegistry.render(active, document.getElementById('pluginContent'));
             }
             setTimeout(updateStatus, 8000);
@@ -895,6 +961,15 @@
             }
         });
 
+        document.querySelectorAll('[data-prompt]').forEach(button => {
+            button.addEventListener('click', () => {
+                if (!chatInput.value.trim()) {
+                    chatInput.value = button.dataset.prompt;
+                    syncComposer();
+                }
+                chatInput.focus();
+            });
+        });
         chatInput.addEventListener('input', syncComposer);
         chatInput.addEventListener('keydown', event => {
             if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {

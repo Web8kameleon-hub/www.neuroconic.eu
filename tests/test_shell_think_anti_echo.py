@@ -151,3 +151,34 @@ def test_albanian_request_carries_session_history_and_public_genome_context(monk
     steps = {step["step"]: step for step in result["trace"]["pipeline"]}
     assert steps["memory"]["details"]["messages"] == 2
     assert steps["knowledge"]["details"]["registry_packages"] >= 1
+
+
+def test_workspace_identity_and_support_are_grounded_in_german(monkeypatch):
+    import asyncio
+
+    def unexpected_call(*args, **kwargs):
+        raise AssertionError("Product onboarding should use the workspace's own description")
+
+    monkeypatch.setattr(backend_main.bridge, "process", unexpected_call)
+    monkeypatch.setattr(backend_main.llm_bridge, "generate", unexpected_call)
+
+    prompts = (
+        "guten tag eurosonic",
+        "wie kanst du mich unterschtuzen",
+        "Unterstützung bei der Nutzung von Eurosonic oder brauchen Sie Informationen darüber",
+        "Was ist Neurosonic?",
+    )
+    for index, prompt in enumerate(prompts):
+        result = asyncio.run(backend_main.shell_think(backend_main.ShellThinkRequest(prompt=prompt)))
+        assert result["generation"] == "local_conversation"
+        assert result["intent"]["language"] == "de"
+        assert result["intent"]["type"] == ("greeting" if index == 0 else "product_help")
+        assert "Neurosonic" in result["response"]
+        assert "Clisonix" in result["response"] or index == 0
+
+
+def test_product_onboarding_does_not_capture_explicit_external_or_multitopic_questions():
+    assert backend_main._shell_product_reply("What is Eurosonic?") is None
+    assert backend_main._shell_product_reply("Was ist das Eurosonic-Festival?") is None
+    assert backend_main._shell_product_reply("Guten Tag, erkläre HVO.") is None
+    assert backend_main._shell_product_reply("Çfarë është Neurosonic?")[1] == "sq"

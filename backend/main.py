@@ -12,9 +12,12 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import uuid
 from collections import Counter
+from urllib.error import URLError
 from urllib.parse import urlparse
+from urllib.request import Request as URLRequest, urlopen
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
@@ -726,6 +729,41 @@ def _genome_runtime_payload() -> dict[str, Any]:
     }
 
 
+_CITY_LABS_SNAPSHOT_URL = "https://www.clisonix.com/api/city-labs/api/v1/labs?live=true"
+
+
+@app.get("/api/ui/city-labs")
+def ui_city_labs():
+    """Expose the public City Labs registry to the same-origin workspace."""
+    request = URLRequest(_CITY_LABS_SNAPSHOT_URL, headers={
+        "Accept": "application/json",
+        "User-Agent": "Neurosonic Workspace (+https://www.neurosonic.eu)",
+    })
+    try:
+        with urlopen(request, timeout=6) as response:
+            snapshot = json.loads(response.read(256 * 1024))
+        labs = snapshot.get("laboratories") if isinstance(snapshot, dict) else None
+        if not isinstance(labs, list) or not all(
+            isinstance(lab, dict)
+            and all(isinstance(lab.get(key), str) and lab[key].strip()
+                    for key in ("lab_id", "name", "city", "country", "function"))
+            and re.fullmatch(r"[A-Za-z0-9_]+", lab["lab_id"])
+            for lab in labs
+        ):
+            raise ValueError("Invalid City Labs registry")
+    except (URLError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="City Labs registry unavailable") from exc
+
+    return {"laboratories": [
+        {
+            **{key: lab[key] for key in ("lab_id", "name", "city", "country", "function")},
+            "status": lab.get("status") if lab.get("status") in ("healthy", "degraded", "unavailable") else "unverified",
+            "analysis_ready": lab.get("analysis_ready") is True,
+        }
+        for lab in labs
+    ]}
+
+
 @app.get("/api/ui/runtime")
 async def ui_runtime():
     """Return one live, source-backed snapshot for the Neurosonic shell."""
@@ -1371,8 +1409,67 @@ async def self_learning_cycles(limit: int = 20):
     return self_learning.get_cycles(limit=limit)
 
 
+_SHELL_PRODUCT_OVERVIEW = {
+    "en": (
+        "Neurosonic is an AI workspace by Clisonix. In Think, I can explain a topic, summarize text you "
+        "provide, or help draft and compare ideas. Recent turns provide context and you can inspect the "
+        "execution trace. Knowledge lists registered modules. In Clinical & Research, you can check the "
+        "structure of a de-identified EDF or EDF+ EEG file locally in your browser."
+    ),
+    "de": (
+        "Neurosonic ist der KI-Arbeitsbereich von Clisonix. In Think kann ich Themen erklären, eingefügten "
+        "Text zusammenfassen und beim Schreiben oder Vergleichen von Ideen helfen. Du kannst im selben Chat "
+        "nachfragen und den Ausführungsverlauf öffnen. Unter Knowledge findest du registrierte Module. "
+        "In Clinical & Research kannst du die Struktur einer de-identifizierten EDF- oder EDF+-EEG-Datei "
+        "direkt im Browser prüfen."
+    ),
+    "sq": (
+        "Neurosonic është hapësira e punës me AI e Clisonix. Te Think mund të të shpjegoj një temë, të "
+        "përmbledh tekstin që sjell ose të të ndihmoj të shkruash e të krahasosh ide. Mund të bësh pyetje "
+        "pasuese në të njëjtën bisedë dhe të shohësh gjurmën e ekzekutimit. Te Knowledge gjen modulet e "
+        "regjistruara. Te Clinical & Research mund të kontrollosh strukturën e një skedari EEG pa të dhëna "
+        "identifikuese, në formatin EDF ose EDF+, brenda shfletuesit."
+    ),
+}
+
+_SHELL_PRODUCT_QUESTIONS = {
+    "de": (
+        r"wer bist du|was ist neurosonic(?: ai)?|was (?:machst|kannst) du(?: alles)?|"
+        r"wie kann?st du mir helfen|wie kann?st du mich (?:unterstutzen|unterschtuzen)|"
+        r"(?:ich brauche )?unterstutzung bei der nutzung von (?:neurosonic|eurosonic)"
+        r"(?: oder brauchen sie informationen daruber)?"
+    ),
+    "sq": (
+        r"kush je(?: ti)?|cfare (?:eshte|ben) neurosonic(?: ai)?|cfare (?:eshte|ben)(?: cfare ben)?|"
+        r"cfare mund te besh|si mund te me ndihmosh"
+    ),
+    "en": (
+        r"who are you|what (?:is|does) neurosonic(?: ai)?(?: do)?|what (?:can you do|do you do)|"
+        r"how can you help(?: me)?"
+    ),
+}
+
+
+def _shell_product_reply(prompt: str) -> tuple[str, str, str] | None:
+    """Cover greetings and direct product questions without changing other requests."""
+    plain = unicodedata.normalize("NFKD", prompt.casefold())
+    plain = " ".join(re.sub(r"[^\w\s]", " ", "".join(
+        char for char in plain if not unicodedata.combining(char)
+    )).split())
+    if re.fullmatch(r"guten (?:tag|morgen|abend)(?: (?:neurosonic|eurosonic)(?: ai)?)?", plain):
+        greeting = " ".join(plain.split()[:2]).title()
+        return "greeting", "de", f"{greeting}! Ich bin Neurosonic AI. Wie kann ich dir helfen?"
+    for language, questions in _SHELL_PRODUCT_QUESTIONS.items():
+        if re.fullmatch(questions, plain):
+            return "product_help", language, _SHELL_PRODUCT_OVERVIEW[language]
+    return None
+
+
 _SHELL_THINK_SYSTEM_PROMPT = (
-    "You are Neurosonic's reasoning engine: a highly capable, thoughtful assistant. "
+    "You are the assistant inside Neurosonic Workspace by Clisonix. "
+    "When the user asks how you can help or how to use this workspace, explain Neurosonic's features. "
+    "Distinguish Neurosonic from other organizations or products. An explicit question about a separate "
+    "entity can be answered on its own. Honor recognizable spelling variations in the user's language. "
     "Think carefully before answering. For non-trivial questions, reason step by "
     "step internally, weigh alternatives, and check your own logic before giving "
     "the final answer - but present only the polished conclusion and the "
@@ -1388,7 +1485,8 @@ _SHELL_THINK_SYSTEM_PROMPT = (
     "a quick question deserves a quick, clear answer; a hard problem deserves a "
     "thorough one. "
     "Reply in the user’s language unless they ask for another. When asked to analyze "
-    "a specific system or policy without the relevant evidence, ask for that evidence."
+    "a specific system or policy without the relevant evidence, ask for that evidence. "
+    + _SHELL_PRODUCT_OVERVIEW["en"]
 )
 
 
@@ -1469,9 +1567,13 @@ async def shell_think(req: ShellThinkRequest):
     if not prompt:
         return reply("error", error="Prompt is empty")
 
+    automatic = req.engine is None and (req.task_type or "auto").strip().lower() == "auto"
+    product_reply = _shell_product_reply(prompt) if automatic else None
     pipeline = ThinkingPipeline()
     _, detected = pipeline.inspect_prompt(prompt)
     intent = {"type": detected["type"], "language": detected["language"] if detected["language"] == "sq" else None}
+    if product_reply:
+        intent = {"type": product_reply[0], "language": product_reply[1]}
     for stage in pipeline.steps:
         name = stage.name.lower()
         details = intent if name == "intent" else {"words": stage.output_data["words"]}
@@ -1479,7 +1581,10 @@ async def shell_think(req: ShellThinkRequest):
                                  input_hash, "", details))
 
     started = time.perf_counter()
-    automatic = req.engine is None and (req.task_type or "auto").strip().lower() == "auto"
+    if product_reply:
+        record("planner", started, details={"route": "local_conversation"})
+        return reply("processed", text=product_reply[2], engine="local",
+                     generation="local_conversation", intent=intent)
     if detected["greeting"] and automatic:
         record("planner", started, details={"route": "local_conversation"})
         greeting = {

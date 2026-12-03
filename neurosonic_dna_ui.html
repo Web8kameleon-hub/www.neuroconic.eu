@@ -1,1149 +1,450 @@
 <!DOCTYPE html>
 <!-- cspell:disable -->
-<html lang="sq">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🧠 NEUROSONIC AI OE</title>
+    <title>Neurosonic Workspace</title>
     <style>
-        /* ====================================================================
-           RESET & BASE
-           ==================================================================== */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
         :root {
-            --bg-primary: #060b14;
-            --bg-secondary: #0d1a2b;
-            --bg-panel: rgba(13, 26, 43, 0.85);
-            --bg-glass: rgba(255, 255, 255, 0.03);
-            --border-glass: rgba(255, 255, 255, 0.06);
-
-            --accent-cyan: #00f0ff;
-            --accent-purple: #8b5cf6;
-            --accent-blue: #3b82f6;
-            --accent-green: #00ff88;
-            --accent-orange: #ff6b35;
-            --accent-red: #ff3355;
-            --accent-pink: #ff6bcd;
-
-            --text-primary: #e8edf5;
-            --text-secondary: rgba(255, 255, 255, 0.5);
-            --text-muted: rgba(255, 255, 255, 0.2);
-
-            --font-display: 'Inter', -apple-system, system-ui, sans-serif;
-            --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-
-            --radius: 12px;
-            --radius-sm: 8px;
-            --shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            color-scheme: dark;
+            --page: #10191b;
+            --rail: #111d1e;
+            --surface: #172426;
+            --raised: #1c2b2c;
+            --border-glass: #304443;
+            --text: #eef6f3;
+            --text-muted: #a7bbb6;
+            --accent-cyan: #96e5bf;
+            --accent-strong: #adf1cc;
+            --radius: 16px;
+            font-family: system-ui, -apple-system, sans-serif;
         }
 
-        body {
-            font-family: var(--font-display);
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            height: 100vh;
-            overflow: hidden;
-        }
+        *, *::before, *::after { box-sizing: border-box; }
+        body { margin: 0; background: var(--page); color: var(--text); line-height: 1.5; }
+        [hidden] { display: none !important; }
+        h1, h2, p { margin: 0; }
+        button, textarea, input { font: inherit; }
+        a { color: var(--accent-cyan); text-underline-offset: .2em; }
+        :focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
+        button { cursor: pointer; }
+        button:disabled { cursor: default; opacity: .63; }
+        .skip-link { position: absolute; z-index: 4; left: 16px; top: -100px; }
+        .skip-link:focus { top: 12px; }
 
-        /* ====================================================================
-           NEUROSONIC SHELL - The Container
-           ==================================================================== */
-        neuro-shell {
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            max-width: 1920px;
-            margin: 0 auto;
-            padding: 8px 12px;
-            gap: 8px;
-        }
-
-        /* ====================================================================
-           MENU BAR
-           ==================================================================== */
-        neuro-menu {
+        .topbar {
+            min-height: 72px;
+            padding: 12px clamp(16px, 3vw, 42px);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 6px 16px;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius);
-            -webkit-backdrop-filter: blur(20px);
-            backdrop-filter: blur(20px);
-            flex-shrink: 0;
-            height: 40px;
-        }
-
-        neuro-menu .left {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-        }
-
-        neuro-menu .logo {
-            font-size: 16px;
-            font-weight: 800;
-            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            letter-spacing: -0.5px;
-        }
-
-        neuro-menu .item {
-            font-size: 12px;
-            color: var(--text-secondary);
-            cursor: pointer;
-            padding: 4px 8px;
-            border-radius: 4px;
-            transition: all 0.2s ease;
-            font-weight: 500;
-        }
-
-        neuro-menu .item:hover {
-            color: #fff;
-            background: var(--bg-glass);
-        }
-
-        neuro-menu .item.active {
-            color: var(--accent-cyan);
-        }
-
-        neuro-menu .right {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 11px;
-            color: var(--text-muted);
-            font-family: var(--font-mono);
-        }
-
-        /* ====================================================================
-           WORKSPACE
-           ==================================================================== */
-        neuro-workspace {
-            display: flex;
-            gap: 8px;
-            flex: 1;
-            min-height: 0;
-        }
-
-        /* ====================================================================
-           PANEL - Base Panel
-           ==================================================================== */
-        neuro-panel {
-            background: var(--bg-panel);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius);
-            -webkit-backdrop-filter: blur(20px);
-            backdrop-filter: blur(20px);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        neuro-panel .header {
-            padding: 10px 16px;
-            border-bottom: 1px solid var(--border-glass);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-muted);
-            font-weight: 600;
-        }
-
-        neuro-panel .header .title {
-            color: var(--text-secondary);
-            letter-spacing: 1px;
-        }
-
-        neuro-panel .header .actions {
-            display: flex;
-            gap: 6px;
-        }
-
-        neuro-panel .header .actions button {
-            background: var(--bg-glass);
-            border: 1px solid var(--border-glass);
-            color: var(--text-muted);
-            padding: 2px 8px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 10px;
-            transition: all 0.2s ease;
-        }
-
-        neuro-panel .header .actions button:hover {
-            border-color: var(--accent-cyan);
-            color: var(--accent-cyan);
-        }
-
-        neuro-panel .body {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px 16px;
-        }
-
-        neuro-panel .body::-webkit-scrollbar {
-            width: 3px;
-        }
-
-        neuro-panel .body::-webkit-scrollbar-thumb {
-            background: var(--accent-cyan);
-            border-radius: 3px;
-        }
-
-        /* ====================================================================
-           NAVIGATION PANEL
-           ==================================================================== */
-        neuro-nav {
-            width: 200px;
-            flex-shrink: 0;
-        }
-
-        neuro-nav .list {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        neuro-nav .item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 12px;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            color: var(--text-secondary);
-            font-size: 13px;
-            font-weight: 500;
-            border: 1px solid transparent;
-            background: transparent;
-            width: 100%;
-            text-align: left;
-            font-family: var(--font-display);
-        }
-
-        neuro-nav .item:hover {
-            background: var(--bg-glass);
-            color: #fff;
-        }
-
-        neuro-nav .item.active {
-            background: rgba(0, 240, 255, 0.06);
-            border-color: var(--accent-cyan);
-            color: var(--accent-cyan);
-        }
-
-        neuro-nav .item .icon {
-            font-size: 16px;
-            width: 20px;
-            text-align: center;
-        }
-
-        neuro-nav .item .badge {
-            margin-left: auto;
-            font-size: 9px;
-            padding: 1px 6px;
-            border-radius: 8px;
-            background: var(--bg-glass);
-            color: var(--text-muted);
-        }
-
-        neuro-nav .item .badge.active {
-            background: rgba(0, 240, 255, 0.1);
-            color: var(--accent-cyan);
-        }
-
-        neuro-nav .divider {
-            border: none;
-            border-top: 1px solid var(--border-glass);
-            margin: 4px 0;
-        }
-
-        neuro-nav .section {
-            font-size: 9px;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            color: var(--text-muted);
-            padding: 8px 12px 4px;
-            font-weight: 700;
-        }
-
-        /* ====================================================================
-           THINK PANEL
-           ==================================================================== */
-        neuro-think {
-            flex: 1;
-        }
-
-        neuro-think .pipeline {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            padding: 8px 0;
-            flex-wrap: wrap;
-        }
-
-        neuro-think .step {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            background: var(--bg-glass);
-            border: 1px solid var(--border-glass);
-            border-radius: 12px;
-            font-size: 10px;
-            color: var(--text-muted);
-            font-weight: 500;
-            transition: all 0.3s ease;
-        }
-
-        neuro-think .step.active {
-            border-color: var(--accent-cyan);
-            color: var(--accent-cyan);
-        }
-
-        neuro-think .step.done {
-            border-color: var(--accent-green);
-            color: var(--accent-green);
-        }
-
-        neuro-think .arrow {
-            color: var(--text-muted);
-            font-size: 10px;
-        }
-
-        neuro-think .messages {
-            flex: 1;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            padding: 4px 0;
-        }
-
-        neuro-think .message {
-            max-width: 85%;
-            padding: 10px 16px;
-            border-radius: 10px;
-            animation: fadeIn 0.3s ease;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(6px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        neuro-think .message.user {
-            align-self: flex-end;
-            background: rgba(0, 240, 255, 0.06);
-            border: 1px solid rgba(0, 240, 255, 0.08);
-        }
-
-        neuro-think .message.ai {
-            align-self: flex-start;
-            background: var(--bg-glass);
-            border: 1px solid var(--border-glass);
-        }
-
-        neuro-think .message .sender {
-            font-size: 10px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-muted);
-            margin-bottom: 2px;
-        }
-
-        neuro-think .message .text {
-            font-size: 14px;
-            line-height: 1.6;
-            white-space: pre-wrap;
-            overflow-wrap: anywhere;
-        }
-
-        neuro-think .message .meta {
-            font-size: 10px;
-            color: var(--text-muted);
-            margin-top: 4px;
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        neuro-think .message .details {
-            color: var(--text-muted);
-            font-size: 10px;
-            margin-top: 4px;
-            overflow-wrap: anywhere;
-        }
-
-        neuro-think .input {
-            display: flex;
-            gap: 8px;
-            padding: 8px 0;
-            border-top: 1px solid var(--border-glass);
-            flex-shrink: 0;
-        }
-
-        neuro-think .input input {
-            flex: 1;
-            padding: 8px 14px;
-            border-radius: 8px;
-            border: 1px solid var(--border-glass);
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            font-size: 13px;
-            outline: none;
-            transition: all 0.2s ease;
-            font-family: var(--font-display);
-        }
-
-        neuro-think .input input:focus {
-            border-color: var(--accent-cyan);
-        }
-
-        neuro-think .input input::placeholder {
-            color: var(--text-muted);
-        }
-
-        neuro-think .input .btn {
-            padding: 8px 20px;
-            border-radius: 8px;
-            border: none;
-            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
-            color: var(--bg-primary);
-            font-weight: 600;
-            font-size: 13px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            font-family: var(--font-display);
-        }
-
-        neuro-think .input .btn:hover {
-            transform: scale(1.02);
-            box-shadow: 0 0 30px rgba(0, 240, 255, 0.1);
-        }
-
-        neuro-think .input .btn-icon {
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: 1px solid var(--border-glass);
-            background: var(--bg-glass);
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 16px;
-            transition: all 0.2s ease;
-        }
-
-        neuro-think .input .btn-icon:hover {
-            border-color: var(--accent-cyan);
-            color: var(--accent-cyan);
-        }
-
-        /* ====================================================================
-           PLUGIN PANEL
-           ==================================================================== */
-        neuro-plugins {
-            width: 320px;
-            flex-shrink: 0;
-        }
-
-        neuro-plugins .content {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        neuro-plugins .card {
-            background: var(--bg-glass);
-            border: 1px solid var(--border-glass);
-            border-radius: 8px;
-            padding: 10px 14px;
-        }
-
-        neuro-plugins .card .title {
-            font-size: 9px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
-            font-weight: 700;
-            margin-bottom: 6px;
-        }
-
-        /* Memory Orbit */
-        neuro-plugins .orbit {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 120px;
-            position: relative;
-        }
-
-        neuro-plugins .orbit .node {
-            position: absolute;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            font-weight: 700;
-            border: 1px solid var(--border-glass);
-            background: var(--bg-primary);
-            transition: all 0.5s ease;
-            cursor: pointer;
-        }
-
-        neuro-plugins .orbit .node:hover {
-            border-color: var(--accent-cyan);
-        }
-
-        neuro-plugins .orbit .node.h {
-            color: var(--accent-cyan);
-            left: 10%;
-            top: 35%;
-        }
-
-        neuro-plugins .orbit .node.v {
-            color: var(--accent-purple);
-            left: 45%;
-            top: 5%;
-        }
-
-        neuro-plugins .orbit .node.o {
-            color: var(--accent-orange);
-            right: 10%;
-            top: 35%;
-        }
-
-        neuro-plugins .orbit .node.r {
-            color: var(--accent-pink);
-            left: 25%;
-            bottom: 10%;
-        }
-
-        neuro-plugins .orbit .node.f {
-            color: var(--accent-green);
-            left: 45%;
-            bottom: 5%;
-        }
-
-        neuro-plugins .orbit .node.s {
-            color: var(--accent-red);
-            right: 25%;
-            bottom: 10%;
-        }
-
-        neuro-plugins .orbit .center {
-            position: absolute;
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(0, 240, 255, 0.1), transparent);
-            border: 1px solid rgba(0, 240, 255, 0.1);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 10px;
-            color: var(--text-muted);
-        }
-
-        neuro-plugins .orbit .ring {
-            position: absolute;
-            width: 80%;
-            height: 80%;
-            border-radius: 50%;
-            border: 1px solid rgba(0, 240, 255, 0.03);
-            animation: spin 20s linear infinite;
-        }
-
-        @keyframes spin {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
-        }
-
-        /* Stats Grid */
-        neuro-plugins .grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 4px;
-        }
-
-        neuro-plugins .grid .item {
-            text-align: center;
-            padding: 4px;
-            background: var(--bg-primary);
-            border-radius: 4px;
-        }
-
-        neuro-plugins .grid .item .value {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--accent-cyan);
-        }
-
-        neuro-plugins .grid .item .label {
-            font-size: 8px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-        }
-
-        /* Tags */
-        neuro-plugins .tags {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-        }
-
-        neuro-plugins .tags .tag {
-            padding: 2px 8px;
-            background: var(--bg-primary);
-            border-radius: 4px;
-            font-size: 10px;
-            color: var(--text-secondary);
-        }
-
-        neuro-plugins .tags .tag.cyan {
-            color: var(--accent-cyan);
-        }
-
-        neuro-plugins .tags .tag.green {
-            color: var(--accent-green);
-        }
-
-        neuro-plugins .tags .tag.purple {
-            color: var(--accent-purple);
-        }
-
-        neuro-plugins .tags .tag.orange {
-            color: var(--accent-orange);
-        }
-
-        /* ====================================================================
-           STATUS BAR
-           ==================================================================== */
-        neuro-status {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 4px 16px;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius);
-            -webkit-backdrop-filter: blur(20px);
-            backdrop-filter: blur(20px);
-            flex-shrink: 0;
-            height: 28px;
-            font-size: 10px;
-            color: var(--text-muted);
-            font-family: var(--font-mono);
-        }
-
-        .pipeline-meta {
-            font-size: 10px;
-            color: var(--text-muted);
-            font-weight: 400;
-        }
-
-        .think-body {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .intro-subtitle {
-            color: var(--text-muted);
-            font-size: 13px;
-        }
-
-        .intro-line-cyan {
-            color: var(--accent-cyan);
-        }
-
-        .intro-line-purple {
-            color: var(--accent-purple);
-        }
-
-        .intro-line-green {
-            color: var(--accent-green);
-        }
-
-        .status-strong {
-            color: var(--accent-green);
-        }
-
-        neuro-status .left {
-            display: flex;
-            align-items: center;
             gap: 16px;
+            background: var(--rail);
+            border-bottom: 1px solid var(--border-glass);
         }
-
-        neuro-status .right {
-            display: flex;
-            align-items: center;
-            gap: 12px;
+        .brand, .runtime-indicator { display: inline-flex; gap: 11px; align-items: center; }
+        .brand { color: var(--text); text-decoration: none; font-size: 19px; font-weight: 720; letter-spacing: -.035em; }
+        .brand-mark {
+            width: 35px; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center;
+            color: #0e2b23; background: var(--accent-cyan); font-weight: 800; font-size: 21px;
         }
-
-        neuro-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            padding: 12px 18px;
-            border-top: 1px solid var(--border);
-            background: rgba(5, 8, 20, 0.9);
-            font-size: 11px;
-            color: var(--text-muted);
+        .runtime-indicator {
+            color: var(--text-muted); font-size: 13px; padding: 7px 12px;
+            border: 1px solid var(--border-glass); border-radius: 999px;
         }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: #849a96; }
+        .dot.online { background: #80dbad; box-shadow: 0 0 9px #80dbad60; }
+        .dot.degraded { background: #f0bf74; }
+        .dot.offline { background: #ff9a94; }
+        .menu-toggle { display: none; }
 
-        neuro-footer .links {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            align-items: center;
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(185px, 224px) minmax(0, 1fr);
+            min-height: calc(100dvh - 72px);
+            max-width: 1800px;
+            margin-inline: auto;
         }
-
-        neuro-footer a,
-        neuro-footer button {
-            color: var(--text-muted);
-            background: transparent;
-            border: 0;
-            cursor: pointer;
-            text-decoration: none;
-            font-size: 11px;
-            padding: 0;
+        .sidebar {
+            background: var(--rail); border-right: 1px solid var(--border-glass);
+            padding: 27px 14px; align-self: stretch;
         }
-
-        neuro-footer a:hover,
-        neuro-footer button:hover {
-            color: var(--accent-cyan);
+        .nav-group + .nav-group { margin-top: 21px; }
+        .nav-label { padding: 0 12px 7px; color: var(--text-muted); font-weight: 650; font-size: 12px; }
+        .nav-link {
+            display: flex; align-items: center; gap: 11px; padding: 11px 12px; min-height: 44px;
+            border-radius: 8px; color: var(--text-muted); text-decoration: none; font-size: 14px;
         }
-
-        neuro-status .dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            display: inline-block;
+        .nav-link:hover, summary:hover { background: var(--raised); color: var(--text); }
+        .nav-link[aria-current="page"] { color: var(--accent-strong); background: #243a33; font-weight: 650; }
+        .nav-icon { width: 20px; text-align: center; font-size: 17px; line-height: 1; }
+        .main-area { min-width: 0; padding: clamp(20px, 3vw, 40px); }
+        .layout {
+            display: grid; grid-template-columns: minmax(0, 1fr) 238px;
+            align-items: start; gap: clamp(16px, 2.4vw, 32px); max-width: 1330px; margin-inline: auto;
         }
+        .view { min-width: 0; }
+        .view-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 23px; }
+        h1 { font-size: clamp(25px, 3vw, 34px); font-weight: 680; letter-spacing: -.043em; line-height: 1.18; }
+        h2, .card .title { color: var(--text); font-size: 17px; font-weight: 670; letter-spacing: -.02em; }
+        .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-        neuro-status .dot.online {
-            background: var(--accent-green);
+        .button {
+            border: 1px solid var(--border-glass); border-radius: 9px; color: var(--text);
+            background: var(--surface); padding: 9px 13px; min-height: 42px; font-size: 14px; font-weight: 620;
         }
+        .button:hover:not(:disabled) { background: var(--raised); }
+        .button.primary { background: var(--accent-cyan); border-color: transparent; color: #102b21; }
+        .button.primary:hover:not(:disabled) { background: var(--accent-strong); }
 
-        neuro-status .value {
-            color: var(--text-secondary);
+        .conversation {
+            display: flex; flex-direction: column; min-width: 0;
+            min-height: clamp(470px, calc(100dvh - 240px), 790px);
+            background: var(--surface); border: 1px solid var(--border-glass);
+            border-radius: var(--radius);
         }
-
-        /* ====================================================================
-           RESPONSIVE
-           ==================================================================== */
-        @media (max-width: 1200px) {
-            neuro-plugins {
-                width: 260px;
-            }
+        .hero {
+            position: relative; isolation: isolate; overflow: hidden;
+            display: flex; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center;
+            min-height: 265px; padding: clamp(22px, 4vw, 50px);
+            background: radial-gradient(ellipse at 86% 20%, #235041, transparent 56%), #172628;
+            border-radius: var(--radius) var(--radius) 0 0;
         }
-
-        @media (max-width: 992px) {
-            neuro-nav {
-                width: 150px;
-            }
-
-            neuro-plugins {
-                width: 220px;
-            }
+        .hero::after {
+            content: ""; z-index: -1; position: absolute; inset: 0 0 0 43%; opacity: .64; pointer-events: none;
+            background:
+                radial-gradient(circle at 74% 40%, #96e5bf 0 3px, transparent 4px),
+                radial-gradient(circle at 54% 62%, #96e5bf 0 2px, transparent 3px),
+                radial-gradient(ellipse at 80% 47%, transparent 0 24%, #7ad0a844 24.3% 24.7%, transparent 25% 35%, #7ad0a838 35.3% 35.7%, transparent 36% 46%, #7ad0a82d 46.3% 46.7%, transparent 47%),
+                repeating-linear-gradient(90deg, transparent 0 31px, #7ad0a817 31px 32px),
+                repeating-linear-gradient(0deg, transparent 0 31px, #7ad0a817 31px 32px);
+            mask-image: linear-gradient(90deg, transparent, #000 45%);
         }
+        .hero h2 { font-size: clamp(28px, 4.2vw, 50px); max-width: 16ch; line-height: 1.04; letter-spacing: -.055em; }
+        .hero p { color: var(--text-muted); max-width: 38ch; margin-top: 13px; font-size: 15px; }
+        .quick-link { margin-top: 22px; color: var(--accent-strong); font-size: 14px; font-weight: 650; }
+        .messages {
+            flex: 1; display: grid; align-content: start; gap: 14px;
+            max-height: min(57dvh, 590px); overflow: auto; overscroll-behavior: contain;
+            padding: clamp(14px, 2.5vw, 26px);
+        }
+        .message {
+            width: min(100%, 73ch); padding: 13px 15px; border: 1px solid var(--border-glass);
+            border-radius: 13px; background: var(--raised); overflow-wrap: anywhere;
+        }
+        .message.user { margin-left: auto; width: fit-content; max-width: 87%; background: #243a33; }
+        .message .sender { font-size: 13px; font-weight: 680; color: var(--accent-strong); }
+        .message .text { white-space: pre-wrap; margin: 5px 0; }
+        .message .meta, .message .details { color: var(--text-muted); font-size: 12px; margin-top: 5px; }
+        .composer { padding: 16px; border-top: 1px solid var(--border-glass); }
+        .composer label { display: block; font-size: 13px; font-weight: 680; margin-bottom: 8px; }
+        .composer-row { display: flex; gap: 10px; align-items: end; }
+        textarea {
+            background: var(--page); border: 1px solid #536c67; border-radius: 10px; color: var(--text);
+            padding: 11px 12px; width: 100%; min-width: 0; min-height: 44px; resize: vertical;
+        }
+        textarea::placeholder { color: var(--text-muted); }
+        .composer-help { color: var(--text-muted); font-size: 12px; margin-top: 8px; }
+        .trace { padding: 0; margin-top: 15px; }
+        summary { cursor: pointer; border-radius: 9px; }
+        .trace summary { padding: 11px 14px; color: var(--text-muted); font-size: 14px; }
+        .trace summary span { color: var(--text); margin-right: 9px; }
+        .pipeline { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 14px 14px; }
+        .step { color: var(--text-muted); border: 1px solid var(--border-glass); padding: 3px 8px; border-radius: 8px; font-size: 12px; }
+        .step.done { color: var(--accent-strong); background: #243a33; }
 
-        @media (max-width: 768px) {
-            neuro-workspace {
-                flex-direction: column;
-            }
+        .runtime, .card {
+            background: var(--surface); border: 1px solid var(--border-glass); border-radius: var(--radius);
+            padding: 19px; min-width: 0;
+        }
+        .runtime { margin-top: 0; }
+        .runtime h2 { padding-bottom: 13px; border-bottom: 1px solid var(--border-glass); }
+        .runtime dl { margin: 0 0 15px; }
+        .runtime dl div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border-glass); }
+        .runtime dt { color: var(--text-muted); font-size: 13px; }
+        .runtime dd { margin: 0; font-size: 13px; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
+        .runtime a { font-size: 13px; }
+        .runtime details summary { color: var(--text-muted); font-size: 13px; padding-block: 4px; }
+        .runtime details p { margin-top: 8px; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+        .runtime details { margin-bottom: 12px; }
+        .cards { display: grid; gap: 14px; }
+        .card > * + * { margin-top: 10px; }
+        .card p, .card label, .card small { color: var(--text-muted); font-size: 14px; }
+        .card input { display: block; max-width: 100%; }
+        .card input::file-selector-button {
+            background: var(--raised); border: 1px solid #536c67; border-radius: 8px;
+            color: var(--text); font: inherit; padding: 10px; margin: 0 10px 0 0; cursor: pointer;
+        }
+        .card .fields { display: grid; grid-template-columns: minmax(78px, .7fr) minmax(0, 1.5fr); gap: 9px; overflow-wrap: anywhere; }
+        .card .fields dt { color: var(--text-muted); }
+        .card .fields dd { margin: 0; }
+        .module-list { margin: 0; padding: 0; list-style: none; }
+        .module-list li { padding: 11px 0; overflow-wrap: anywhere; }
+        .module-list li + li { border-top: 1px solid var(--border-glass); }
+        .module-list small { display: block; }
+        .footer { margin: 34px auto 0; max-width: 1330px; }
+        .footer .links { display: flex; gap: 9px 15px; flex-wrap: wrap; line-height: 1.6; }
+        .footer .links a, .footer .links button { font-size: 12px; color: var(--text-muted); }
+        .footer .links button { border: 0; background: none; padding: 0; text-decoration: underline; }
 
-            neuro-nav,
-            neuro-plugins {
-                width: 100%;
-                max-height: 200px;
-            }
-
-            neuro-menu .right {
-                display: none;
-            }
+        @media (max-width: 1050px) {
+            .layout { grid-template-columns: minmax(0, 1fr); }
+            .runtime dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 18px; }
+        }
+        @media (max-width: 690px) {
+            .workspace { display: block; }
+            .menu-toggle { display: inline-block; }
+            .sidebar { display: none; padding: 16px; border-right: 0; border-bottom: 1px solid var(--border-glass); }
+            .sidebar.is-open { display: block; }
+            .nav-group { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+            .nav-group + .nav-group { margin-top: 12px; }
+            .nav-label { grid-column: 1/-1; }
+            .topbar { flex-wrap: wrap; gap: 8px; }
+            .runtime-indicator { font-size: 12px; }
+            .view-header { margin-bottom: 16px; }
+            .hero::after { left: 28%; opacity: .4; }
+            .conversation { min-height: 415px; }
+            .composer { padding: 12px; }
+            .messages { max-height: 56dvh; }
+        }
+        @media (max-width: 350px) {
+            .topbar { padding-inline: 12px; }
+            .runtime-indicator { padding-inline: 7px; }
+            .main-area { padding-inline: 13px; }
+            .view-header { align-items: flex-start; flex-direction: column; gap: 9px; }
         }
     </style>
 </head>
 
 <body>
+    <a class="button skip-link" href="#workspace-main">Skip to workspace</a>
+    <header class="topbar">
+        <a class="brand" href="#think"><span class="brand-mark" aria-hidden="true">N</span> Neurosonic</a>
+        <div class="actions">
+            <span class="runtime-indicator"><span class="dot" id="statusDot" aria-hidden="true"></span><span id="statusOnlineText" role="status">Checking runtime</span></span>
+            <button type="button" class="button menu-toggle" id="menuToggle" aria-controls="workspaceNav" aria-expanded="false">Menu</button>
+        </div>
+    </header>
 
-    <!-- ====================================================================
-    NEUROSONIC SHELL - The Runtime
-    ==================================================================== -->
-    <neuro-shell id="shell">
-
-        <!-- MENU -->
-        <neuro-menu>
-            <div class="left">
-                <span class="logo">🧠 NEUROSONIC</span>
-                <span class="item active">Shell</span>
-                <span class="item" onclick="switchPlugin('knowledge')">Knowledge</span>
-                <span class="item" onclick="switchPlugin('clinical')">Clinical</span>
-                <span class="item" onclick="switchPlugin('memory')">Memory</span>
-                <span class="item" onclick="switchPlugin('agents')">Agents</span>
-                <span class="item" onclick="switchPlugin('labs')">Labs</span>
-                <span class="item" onclick="switchPlugin('marketplace')">Marketplace</span>
+    <div class="workspace">
+        <nav class="sidebar" id="workspaceNav" aria-label="Workspace">
+            <div class="nav-group">
+                <p class="nav-label">Workspace</p>
+                <a class="nav-link" href="#think" data-plugin="think" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Think</a>
+                <a class="nav-link" href="#clinical" data-plugin="clinical"><span class="nav-icon" aria-hidden="true">＋</span>Clinical &amp; Research</a>
+                <a class="nav-link" href="#knowledge" data-plugin="knowledge"><span class="nav-icon" aria-hidden="true">▤</span>Knowledge</a>
             </div>
-            <div class="right">
-                <span id="statusHash">DNA hash pending</span>
-                <span id="statusTime">🕒 awaiting-health</span>
-                <span id="statusHeartbeat">Status API: pending</span>
+            <div class="nav-group">
+                <p class="nav-label">System</p>
+                <a class="nav-link" href="#memory" data-plugin="memory"><span class="nav-icon" aria-hidden="true">◈</span>Memory</a>
+                <a class="nav-link" href="#agents" data-plugin="agents"><span class="nav-icon" aria-hidden="true">◎</span>Agents</a>
+                <a class="nav-link" href="#nodes" data-plugin="nodes"><span class="nav-icon" aria-hidden="true">↔</span>Communication</a>
+                <a class="nav-link" href="#gram" data-plugin="gram"><span class="nav-icon" aria-hidden="true">⌘</span>GRAM</a>
             </div>
-        </neuro-menu>
+            <div class="nav-group">
+                <p class="nav-label">Tools</p>
+                <a class="nav-link" href="#labs" data-plugin="labs"><span class="nav-icon" aria-hidden="true">⋇</span>Labs</a>
+                <a class="nav-link" href="#marketplace" data-plugin="marketplace"><span class="nav-icon" aria-hidden="true">▦</span>Marketplace</a>
+                <a class="nav-link" href="#profile" data-plugin="profile"><span class="nav-icon" aria-hidden="true">○</span>Profile</a>
+                <a class="nav-link" href="#settings" data-plugin="settings"><span class="nav-icon" aria-hidden="true">⊙</span>Settings</a>
+            </div>
+        </nav>
 
-        <!-- WORKSPACE -->
-        <neuro-workspace>
-
-            <!-- NAVIGATION -->
-            <neuro-nav>
-                <div class="header"><span class="title">🧭 Navigator</span></div>
-                <div class="body">
-                    <div class="section">Core</div>
-                        <div class="item active" data-plugin="think"><span class="icon">🧠</span> Think <span
-                            class="badge" id="badgeThink">—</span></div>
-                        <div class="item" data-plugin="knowledge"><span class="icon">📚</span> Knowledge</div>
-
-                    <div class="divider"></div>
-                    <div class="section">System</div>
-                        <div class="item" data-plugin="memory"><span class="icon">🧠</span> Memory <span
-                            class="badge">HVO</span></div>
-                        <div class="item" data-plugin="agents"><span class="icon">🤖</span> Agents <span
-                            class="badge" id="badgeAgents">—</span></div>
-                        <div class="item" data-plugin="nodes"><span class="icon">🧩</span> Communication <span
-                            class="badge" id="badgeNodes">—</span></div>
-
-                    <div class="divider"></div>
-                    <div class="section">Labs</div>
-                        <div class="item" data-plugin="labs"><span class="icon">🧪</span> Labs <span class="badge" id="badgeLabs">—</span>
-                    </div>
-                        <div class="item" data-plugin="gram"><span class="icon">🌿</span> GRAM <span class="badge" id="badgeGram">—</span></div>
-                        <div class="item" data-plugin="marketplace"><span class="icon">🛒</span> Marketplace <span
-                            class="badge" id="badgeMarketplace">—</span></div>
-
-                    <div class="divider"></div>
-                    <div class="item" data-plugin="clinical"><span class="icon">🩺</span> Clinical &amp; Research</div>
-
-                    <div class="section">Identity</div>
-                        <div class="item" data-plugin="profile"><span class="icon">👤</span> Profile <span
-                            class="badge active" id="badgeProfile">—</span></div>
-                        <div class="item" data-plugin="settings"><span class="icon">⚙️</span> Settings</div>
-                </div>
-            </neuro-nav>
-
-            <!-- THINK PANEL -->
-            <neuro-think id="thinkPanel">
-                <div class="header">
-                    <span class="title">🧠 Thinking Engine</span>
-                    <span class="pipeline-meta" id="pipelineStatus" role="status">Ready</span>
-                    <div class="actions">
-                        <button onclick="clearChat()">Clear</button>
-                        <button onclick="exportChat()">Export</button>
-                    </div>
-                </div>
-                <div class="body think-body">
-                    <div class="pipeline" id="pipelineVisual" aria-label="Execution trace"></div>
-
-                    <!-- Messages -->
-                    <div class="messages" id="chatMessages">
-                        <div class="message ai">
-                            <div class="sender">🧠 NEUROSONIC AI OE</div>
-                            <div class="text">
-                                <strong>🧠 NEUROSONIC TRINITY+ASI</strong><br>
-                                <span class="intro-subtitle">
-                                    AI Operating Environment
-                                </span>
-                                <br><br>
-                                <span class="intro-line-cyan">🔍 Runtime status</span><br>
-                                <span class="intro-line-purple" id="introMemoryModules">🧠 Memory modules: —</span><br>
-                                <span class="intro-line-green" id="introAgentsActive">🤖 Agents: —</span>
-                            </div>
-                            <div class="meta">
-                                <span id="introIntegrity">Checking DNA integrity</span>
-                                <span id="introHash">DNA hash pending</span>
-                                <span id="introDate">🕒 awaiting-health</span>
-                            </div>
+        <main class="main-area" id="workspace-main" tabindex="-1">
+            <div class="layout">
+                <section class="view" id="thinkPanel" aria-labelledby="thinkTitle">
+                    <div class="view-header">
+                        <h1 id="thinkTitle" tabindex="-1">Think</h1>
+                        <div class="actions">
+                            <button class="button" type="button" id="clearChat" disabled>Clear</button>
+                            <button class="button" type="button" id="exportChat" disabled>Export</button>
                         </div>
                     </div>
-
-                    <!-- Input -->
-                    <div class="input">
-                        <input type="text" id="chatInput" placeholder="Ask Neurosonic anything..."
-                            onkeydown="if(event.key==='Enter') sendMessage()">
-                        <button class="btn" id="sendButton" onclick="sendMessage()">🧠 Think</button>
-                    </div>
-                </div>
-            </neuro-think>
-
-            <!-- PLUGIN PANEL -->
-            <neuro-plugins id="pluginPanel">
-                <div class="header">
-                    <span class="title" id="pluginTitle">🧠 Memory Explorer</span>
-                    <div class="actions">
-                        <button onclick="refreshPlugin()">↻</button>
-                    </div>
-                </div>
-                <div class="body">
-                    <div class="content" id="pluginContent">
-                        <!-- Memory Orbit -->
-                        <div class="card">
-                            <div class="title">🧠 HVO Memory Orbit</div>
-                            <div class="orbit">
-                                <div class="ring"></div>
-                                <span class="node h">H</span>
-                                <span class="node v">V</span>
-                                <span class="node o">O</span>
-                                <span class="node r">R</span>
-                                <span class="node f">F</span>
-                                <span class="node s">S</span>
-                                <div class="center">HVO</div>
-                            </div>
+                    <div class="conversation">
+                        <div class="hero" id="chatWelcome">
+                            <h2>What would you like to explore?</h2>
+                            <p>Ask a question, work through an idea, or review the execution trace for a response.</p>
+                            <a class="quick-link" href="#clinical">Check an EEG file <span aria-hidden="true">↗</span></a>
                         </div>
-
-                        <!-- Stats -->
-                        <div class="card">
-                            <div class="title">📊 Real-time Stats</div>
-                            <div class="grid">
-                                <div class="item">
-                                    <div class="value" id="statCpu">—</div>
-                                    <div class="label">Scan time</div>
-                                </div>
-                                <div class="item">
-                                    <div class="value" id="statGpu">—</div>
-                                    <div class="label">Process time</div>
-                                </div>
-                                <div class="item">
-                                    <div class="value" id="statMemory">—</div>
-                                    <div class="label">Print time</div>
-                                </div>
-                                <div class="item">
-                                    <div class="value" id="statAgents">—</div>
-                                    <div class="label">Agents</div>
-                                </div>
-                                <div class="item">
-                                    <div class="value" id="statTasks">—</div>
-                                    <div class="label">Operations</div>
-                                </div>
-                                <div class="item">
-                                    <div class="value" id="statTrust">—</div>
-                                    <div class="label">Errors</div>
-                                </div>
+                        <div class="messages" id="chatMessages" role="log" aria-label="Conversation" tabindex="0" hidden></div>
+                        <form class="composer" id="chatForm">
+                            <label for="chatInput">Message Neurosonic</label>
+                            <div class="composer-row">
+                                <textarea id="chatInput" rows="2" placeholder="Type your question…" aria-describedby="composerHelp" required></textarea>
+                                <button class="button primary" id="sendButton" type="submit" disabled>Send</button>
                             </div>
-                        </div>
-
+                            <p class="composer-help" id="composerHelp">Enter to send · Shift + Enter for a new line · Recent turns provide context in this chat.</p>
+                        </form>
                     </div>
-                </div>
-            </neuro-plugins>
+                    <details class="trace card" id="traceDetails" hidden>
+                        <summary><span>Execution trace</span><span id="pipelineStatus" role="status">Ready</span></summary>
+                        <div class="pipeline" id="pipelineVisual"></div>
+                    </details>
+                </section>
 
-        </neuro-workspace>
+                <section class="view" id="pluginPanel" aria-labelledby="pluginTitle" hidden>
+                    <div class="view-header"><h1 id="pluginTitle" tabindex="-1"></h1></div>
+                    <div class="cards" id="pluginContent"></div>
+                    <div class="cards" id="clinicalContent" hidden></div>
+                </section>
 
-        <!-- STATUS BAR -->
-        <neuro-status>
-            <div class="left">
-                <span>🧠 <span class="value" id="runtimeVersion">Neurosonic AI OE —</span></span>
-                <span><span class="dot" id="statusDot"></span> <span class="value" id="statusOnlineText">Awaiting health</span></span>
-                <span>🛡️ <span class="value status-strong">Zero Trust</span></span>
+                <aside class="runtime" aria-labelledby="runtimeTitle">
+                    <h2 id="runtimeTitle">System status</h2>
+                    <dl>
+                        <div><dt>Model</dt><dd id="statusModel">—</dd></div>
+                        <div><dt>Lightning</dt><dd id="statusLightning">—</dd></div>
+                        <div><dt>DNA integrity</dt><dd id="introIntegrity">—</dd></div>
+                        <div><dt>Status API</dt><dd id="statusHeartbeat">—</dd></div>
+                    </dl>
+                    <details>
+                        <summary>Runtime details</summary>
+                        <p id="runtimeVersion">Version unavailable</p>
+                        <p id="statusHash">DNA hash unavailable</p>
+                        <p><a href="/api/health">Open health API</a></p>
+                    </details>
+                    <a href="/dashboard">Operations dashboard <span aria-hidden="true">↗</span></a>
+                </aside>
             </div>
-            <div class="right">
-                <span>🌊 <span class="value" id="statusTide">awaiting-health</span></span>
-            </div>
-        </neuro-status>
+            <footer class="footer"><div class="links" id="legalLinks"></div></footer>
+        </main>
+    </div>
 
-        <neuro-footer>
-            <div class="links" id="legalLinks"></div>
-            <div>
-                <span id="footerContact">Contact: clisonix@pm.me</span>
-            </div>
-        </neuro-footer>
-
-    </neuro-shell>
-
-    <!-- ====================================================================
-    NEUROSONIC RUNTIME ENGINE
-    ==================================================================== -->
     <script>
-        // ====================================================================
-        // PLUGIN REGISTRY - Core of Neurosonic Shell
-        // ====================================================================
         const NeuroPluginRegistry = {
-            plugins: {},
-            activePlugin: 'memory',
+            plugins: Object.create(null),
+            activePlugin: 'think',
 
-            register: function (name, config) {
+            register(name, config) {
                 this.plugins[name] = config;
-                console.log(`ℹ️ Plugin registered: ${name}`);
             },
 
-            get: function (name) {
-                return this.plugins[name];
-            },
-
-            render: function (name, container) {
-                const plugin = this.get(name);
-                if (!plugin) return;
-                container.innerHTML = plugin.render();
-                this.activePlugin = name;
+            render(name, container) {
+                const plugin = this.plugins[name];
+                const html = plugin.render();
+                if (container.dataset.content !== html) {
+                    container.innerHTML = html;
+                    container.dataset.content = html;
+                }
                 document.getElementById('pluginTitle').textContent = plugin.title;
-                // Trigger plugin mount event
-                const event = new CustomEvent('plugin-mounted', { detail: { name } });
-                document.dispatchEvent(event);
             },
 
-            list: function () {
+            list() {
                 return Object.keys(this.plugins);
             }
         };
 
-                const CONTACT_EMAIL = 'clisonix@pm.me';
-                const LEGAL_LINKS = [
-                    { label: 'Kushtet', href: '/docs/legal/LICENSE.md' },
-                    { label: 'Privatësia', href: '/docs/legal/PRIVACY.md' },
-                    { label: 'Impressum', href: '/docs/legal/IMPRESSUM.md' },
-                    { label: 'Siguria', href: '/SECURITY.md' },
-                    { label: 'Statusi', href: '/api/health' },
-                    { label: 'Komuniteti', href: '/docs/community/ROADMAP.md' },
-                    { label: 'Dokumentarë', href: '/docs/wiki/Home.md' },
-                    { label: 'Kontakt', href: `mailto:${CONTACT_EMAIL}` }
-                ];
+        const LEGAL_LINKS = [
+            { label: 'Terms', href: '/docs/legal/LICENSE.md' },
+            { label: 'Privacy', href: '/docs/legal/PRIVACY.md' },
+            { label: 'Legal notice', href: '/docs/legal/IMPRESSUM.md' },
+            { label: 'Security', href: '/SECURITY.md' },
+            { label: 'Community', href: '/docs/community/ROADMAP.md' },
+            { label: 'Documentation', href: '/docs/wiki/Home.md' },
+            { label: 'Contact', href: 'mailto:clisonix@pm.me' }
+        ];
 
-                function renderFooterLinks() {
-                    const container = document.getElementById('legalLinks');
-                    container.innerHTML = '';
+        function renderFooterLinks() {
+            const container = document.getElementById('legalLinks');
+            for (const link of LEGAL_LINKS) {
+                const anchor = document.createElement('a');
+                anchor.href = link.href;
+                anchor.textContent = link.label;
+                container.appendChild(anchor);
+            }
 
-                    for (const link of LEGAL_LINKS) {
-                        const anchor = document.createElement('a');
-                        anchor.href = link.href;
-                        anchor.textContent = link.label;
-                        anchor.target = link.href.startsWith('mailto:') ? '_self' : '_blank';
-                        anchor.rel = 'noopener';
-                        container.appendChild(anchor);
-                    }
+            const cookiesButton = document.createElement('button');
+            cookiesButton.type = 'button';
+            cookiesButton.textContent = 'Cookie preferences';
+            cookiesButton.addEventListener('click', () => {
+                const next = localStorage.getItem('cookie_preferences') === 'accepted' ? 'declined' : 'accepted';
+                localStorage.setItem('cookie_preferences', next);
+                cookiesButton.textContent = next === 'accepted' ? 'Cookies accepted · change' : 'Cookies declined · change';
+            });
+            container.appendChild(cookiesButton);
 
-                    const cookiesButton = document.createElement('button');
-                    cookiesButton.type = 'button';
-                    cookiesButton.textContent = 'Menaxho cookies';
-                    cookiesButton.onclick = () => {
-                        const current = localStorage.getItem('cookie_preferences') || 'unset';
-                        const next = current === 'accepted' ? 'declined' : 'accepted';
-                        localStorage.setItem('cookie_preferences', next);
-                        alert(`Cookie preferences: ${next}`);
-                    };
-                    container.appendChild(cookiesButton);
-
-                    const privacyButton = document.createElement('button');
-                    privacyButton.type = 'button';
-                    privacyButton.textContent = 'Mos ndani informacionin tim personal';
-                    privacyButton.onclick = () => {
-                        localStorage.setItem('do_not_share_personal_info', 'true');
-                        alert('Preference saved: do_not_share_personal_info=true');
-                    };
-                    container.appendChild(privacyButton);
-
-                    document.getElementById('footerContact').textContent = `Contact: ${CONTACT_EMAIL}`;
-                }
+            const privacyButton = document.createElement('button');
+            privacyButton.type = 'button';
+            privacyButton.textContent = 'Do not share my personal information';
+            privacyButton.addEventListener('click', () => {
+                localStorage.setItem('do_not_share_personal_info', 'true');
+                privacyButton.textContent = 'Privacy preference saved';
+            });
+            container.appendChild(privacyButton);
+        }
 
         // ====================================================================
         // PLUGIN DEFINITIONS
         // ====================================================================
 
         NeuroPluginRegistry.register('memory', {
-            title: '🧠 Memory Explorer',
+            title: 'Memory',
             render: function () {
-                return renderRuntimeCategory('🧠 Memory Modules', 'memory');
+                return renderRuntimeCategory('Registered memory modules', 'memory');
             }
         });
 
         NeuroPluginRegistry.register('agents', {
-            title: '🤖 Agent Console',
+            title: 'Agents',
             render: function () {
-                return renderRuntimeCategory('🤖 Registered Agents', 'agent');
+                return renderRuntimeCategory('Registered agents', 'agent');
             }
         });
 
         NeuroPluginRegistry.register('knowledge', {
-            title: '📚 Knowledge Graph',
+            title: 'Knowledge',
             render: function () {
-                return renderRuntimeCategory('📚 AI and Knowledge Modules', 'ai');
+                return renderRuntimeCategory('AI and knowledge modules', 'ai');
             }
         });
 
         NeuroPluginRegistry.register('nodes', {
-            title: '🧩 Node Network',
+            title: 'Communication',
             render: function () {
-                return renderRuntimeCategory('🧩 Communication Modules', 'communication');
+                return renderRuntimeCategory('Communication modules', 'communication');
             }
         });
 
         NeuroPluginRegistry.register('marketplace', {
-            title: '🛒 Marketplace',
+            title: 'Marketplace',
             render: function () {
-                return renderRuntimeCategory('🛒 Economy Modules', 'economy');
+                return renderRuntimeCategory('Economy modules', 'economy');
             }
         });
 
         NeuroPluginRegistry.register('labs', {
-            title: '🧪 Clisonix Labs',
+            title: 'Labs',
             render: function () {
-                return renderRuntimeCategory('🧪 Runtime AI Modules', 'ai');
+                return renderRuntimeCategory('Runtime AI modules', 'ai');
             }
         });
 
         NeuroPluginRegistry.register('clinical', {
-            title: '🩺 Clinical & Research',
+            title: 'Clinical & Research',
             render: function () {
                 return `
                     <div class="card">
-                        <div class="title">EEG file check</div>
+                        <h2>EEG file check</h2>
                         <p>Inspect a de-identified EDF or EDF+ export. The file stays in your browser.</p>
                         <label for="edfFile">EEG file</label>
                         <input id="edfFile" type="file" accept=".edf" onchange="checkEdfFile(this)">
                         <p id="edfResult" role="status">Choose a file to check its header and record sizes.</p>
-                        <button id="edfReport" type="button" disabled>Download technical report (JSON)</button>
+                        <button class="button" id="edfReport" type="button" disabled>Download technical report (JSON)</button>
                         <a href="https://www.edfplus.info/specs/edfplus.html" target="_blank" rel="noopener noreferrer">EDF+ specification</a>
                     </div>
                     <div class="card">
-                        <div class="title">Imaging and scanners · Planned</div>
+                        <h2>Imaging and scanners · Planned</h2>
                         <p>Retrieve study metadata and images from a test PACS through DICOMweb. Validate with the clinic's device model and software version.</p>
                         <a href="https://www.gehealthcare.com/en-us/products/interoperability/dicom-conformance-statements" target="_blank" rel="noopener noreferrer">GE HealthCare conformance</a>
                         · <a href="https://www.siemens-healthineers.com/services/it-standards/dicom" target="_blank" rel="noopener noreferrer">Siemens Healthineers conformance</a>
                     </div>
                     <div class="card">
-                        <div class="title">Therapy and rehabilitation · Planned</div>
+                        <h2>Therapy and rehabilitation · Planned</h2>
                         <p>Import session records for clinician review. A BTL pilot requires the supported export for the specific model and software version.</p>
                     </div>
                     <div class="card">
-                        <div class="title">Research workspace · Planned</div>
+                        <h2>Research workspace · Planned</h2>
                         <p>Link approved datasets to protocols. AGI Sheet will track inputs and review status, Excel Core will run worksheet formulas and export XLSX, and NanoCube with MegaLayer will track provenance and versioned analysis runs.</p>
                         <a href="https://hl7.org/fhir/provenance.html" target="_blank" rel="noopener noreferrer">HL7 FHIR Provenance</a>
                     </div>`;
@@ -1227,21 +528,21 @@
         }
 
         NeuroPluginRegistry.register('profile', {
-            title: '👤 Digital Persona',
+            title: 'Profile',
             render: function () {
                 return renderRuntimeProfile();
             }
         });
 
         NeuroPluginRegistry.register('settings', {
-            title: '⚙️ System Settings',
+            title: 'Settings',
             render: function () {
                 return renderRuntimeSettings();
             }
         });
 
         NeuroPluginRegistry.register('gram', {
-            title: '🌿 GRAM Mesh',
+            title: 'GRAM',
             render: function () {
                 return renderGramRuntime();
             }
@@ -1249,7 +550,7 @@
 
         // Runtime panels use only data returned by the public Neurosonic API.
         // An unavailable endpoint remains visible as unavailable; it is never replaced by demo content.
-        let runtimeSnapshot = { health: null, stats: null, genome: null, gram: null };
+        let runtimeSnapshot = { health: null, genome: null, gram: null };
 
         function escapeRuntimeText(value) {
             const element = document.createElement('span');
@@ -1263,97 +564,84 @@
         }
 
         function renderRuntimeCategory(title, category) {
-            if (!runtimeSnapshot.genome) {
-                return `<div class="card"><div class="title">${escapeRuntimeText(title)}</div><div style="color:var(--text-muted);font-size:11px;">Registry data unavailable.</div></div>`;
-            }
             const packages = runtimePackages(category);
-            if (!packages.length) {
-                return `<div class="card"><div class="title">${escapeRuntimeText(title)}</div><div style="color:var(--text-muted);font-size:11px;">No registered ${escapeRuntimeText(category)} packages.</div></div>`;
-            }
-            const rows = packages.map((item) => `
-                <div style="padding:6px 0;border-bottom:1px solid var(--border-glass);">
-                    <div style="color:var(--accent-cyan);font-size:11px;">${escapeRuntimeText(item.name)}</div>
-                    <div style="color:var(--text-muted);font-size:9px;">${escapeRuntimeText(item.id)} · ${escapeRuntimeText(item.version)}</div>
-                </div>`).join('');
-            return `<div class="card"><div class="title">${escapeRuntimeText(title)} · ${packages.length}</div>${rows}</div>`;
+            const content = packages.length
+                ? `<ul class="module-list">${packages.map(item => `
+                    <li><strong>${escapeRuntimeText(item.name)}</strong>
+                    <small>${escapeRuntimeText(item.id)} · ${escapeRuntimeText(item.version)}</small></li>`).join('')}</ul>`
+                : `<p>${runtimeSnapshot.genome ? 'No modules are registered in this category.' : 'Module registry unavailable.'}</p>`;
+            return `<div class="card"><h2>${escapeRuntimeText(title)}</h2>${content}</div>`;
+        }
+
+        function renderFields(title, fields) {
+            const rows = Object.entries(fields).map(([label, value]) =>
+                `<dt>${escapeRuntimeText(label)}</dt><dd>${escapeRuntimeText(value)}</dd>`).join('');
+            return `<div class="card"><h2>${title}</h2><dl class="fields">${rows}</dl></div>`;
         }
 
         function renderRuntimeProfile() {
-            const profileName = localStorage.getItem('profile_name');
-            const profileRole = localStorage.getItem('profile_role');
-            const profileId = localStorage.getItem('profile_id');
-            return `<div class="card"><div class="title">👤 Identity</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;">
-                    <span style="color:var(--text-muted);">Name</span><span>${escapeRuntimeText(profileName)}</span>
-                    <span style="color:var(--text-muted);">Role</span><span>${escapeRuntimeText(profileRole)}</span>
-                    <span style="color:var(--text-muted);">Node ID</span><span>${escapeRuntimeText(profileId)}</span>
-                </div></div>`;
+            return renderFields('Local profile', {
+                Name: localStorage.getItem('profile_name'),
+                Role: localStorage.getItem('profile_role'),
+                'Node ID': localStorage.getItem('profile_id'),
+            });
         }
 
         function renderRuntimeSettings() {
-            const version = runtimeSnapshot.health?.api_version || '—';
-            const language = document.documentElement.lang || '—';
-            const theme = document.documentElement.dataset.theme || 'default';
-            return `<div class="card"><div class="title">⚙️ System</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;">
-                    <span style="color:var(--text-muted);">Theme</span><span>${escapeRuntimeText(theme)}</span>
-                    <span style="color:var(--text-muted);">Language</span><span>${escapeRuntimeText(language)}</span>
-                    <span style="color:var(--text-muted);">Version</span><span id="settingsVersion">${escapeRuntimeText(version)}</span>
-                </div></div>`;
+            return renderFields('Workspace configuration', {
+                Version: runtimeSnapshot.health?.api_version,
+                Language: document.documentElement.lang === 'en' ? 'English' : document.documentElement.lang,
+                Theme: 'Dark',
+            });
         }
 
         function renderGramRuntime() {
             const gram = runtimeSnapshot.gram;
-            if (!gram) {
-                return '<div class="card"><div class="title">🌿 GRAM Mesh</div><div style="color:var(--text-muted);font-size:11px;">GRAM status unavailable.</div></div>';
-            }
-            const status = gram.available ? 'available' : 'unavailable';
-            const endpoint = gram.endpoint || '—';
-            const reason = gram.reason || '—';
-            return `<div class="card"><div class="title">🌿 GRAM Mesh</div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;">
-                    <span style="color:var(--text-muted);">Status</span><span>${escapeRuntimeText(status)}</span>
-                    <span style="color:var(--text-muted);">Service</span><span>${escapeRuntimeText(gram.service)}</span>
-                    <span style="color:var(--text-muted);">Endpoint</span><span>${escapeRuntimeText(endpoint)}</span>
-                    <span style="color:var(--text-muted);">Detail</span><span>${escapeRuntimeText(reason)}</span>
-                </div>
-                <div style="margin-top:8px;font-size:10px;color:var(--text-muted);">Graph API: POST /api/gram/json</div>
-            </div>`;
-        }
-
-        const LIVE_RUNTIME_PLUGINS = {
-            memory: ['🧠 Memory Modules', 'memory'],
-            agents: ['🤖 Registered Agents', 'agent'],
-            knowledge: ['📚 AI and Knowledge Modules', 'ai'],
-            nodes: ['🧩 Communication Modules', 'communication'],
-            labs: ['🧪 Runtime AI Modules', 'ai'],
-            marketplace: ['🛒 Economy Modules', 'economy'],
-        };
-
-        // ====================================================================
-        // SHELL FUNCTIONS
-        // ====================================================================
-
-        function switchPlugin(name) {
-            const container = document.getElementById('pluginContent');
-            NeuroPluginRegistry.render(name, container);
-
-            // Update nav
-            document.querySelectorAll('neuro-nav .item').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll(`neuro-nav .item[data-plugin="${name}"]`).forEach(el => el.classList.add('active'));
-
-            // Update menu
-            document.querySelectorAll('neuro-menu .item').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('neuro-menu .item').forEach(el => {
-                if (el.textContent.toLowerCase().includes(name)) {
-                    el.classList.add('active');
-                }
+            return renderFields('Mesh connection', {
+                Status: gram?.available ? 'Available' : 'Unavailable',
+                Service: gram?.service,
+                Endpoint: gram?.endpoint,
+                Detail: gram?.reason,
             });
         }
 
-        function refreshPlugin() {
-            const active = NeuroPluginRegistry.activePlugin;
-            switchPlugin(active);
+        const nav = document.getElementById('workspaceNav');
+        const menuToggle = document.getElementById('menuToggle');
+
+        function setMenuOpen(open) {
+            nav.classList.toggle('is-open', open);
+            menuToggle.setAttribute('aria-expanded', String(open));
+        }
+
+        function switchPlugin(name, focus = false) {
+            if (name !== 'think' && !Object.hasOwn(NeuroPluginRegistry.plugins, name)) return;
+            const showThink = name === 'think';
+            const clinical = name === 'clinical';
+            const content = document.getElementById('pluginContent');
+            const clinicalContent = document.getElementById('clinicalContent');
+            document.getElementById('thinkPanel').hidden = !showThink;
+            document.getElementById('pluginPanel').hidden = showThink;
+            content.hidden = clinical;
+            clinicalContent.hidden = !clinical;
+
+            const previousView = NeuroPluginRegistry.activePlugin;
+            NeuroPluginRegistry.activePlugin = name;
+            if (!showThink) NeuroPluginRegistry.render(name, clinical ? clinicalContent : content);
+            for (const link of nav.querySelectorAll('[data-plugin]')) {
+                if (link.dataset.plugin === name) link.setAttribute('aria-current', 'page');
+                else link.removeAttribute('aria-current');
+            }
+            setMenuOpen(false);
+            if (focus) document.getElementById(showThink ? 'thinkTitle' : 'pluginTitle').focus();
+            if (name !== previousView && !showThink) {
+                document.dispatchEvent(new CustomEvent('plugin-mounted', { detail: { name } }));
+            }
+        }
+
+        function followHash(focus = false) {
+            const name = window.location.hash.slice(1);
+            if (name === 'workspace-main') return;
+            switchPlugin(Object.hasOwn(NeuroPluginRegistry.plugins, name) ? name : 'think', focus);
         }
 
         const localPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname)
@@ -1369,7 +657,7 @@
         }
 
         function apiGet(endpoint) {
-            return apiRequest(endpoint, { method: 'GET' });
+            return apiRequest(endpoint, { method: 'GET', signal: AbortSignal.timeout(7000) });
         }
 
         function apiPost(endpoint, body, signal) {
@@ -1382,6 +670,7 @@
         }
 
         let pendingChat = null;
+        let conversationHistory = [];
 
         function renderTrace(trace) {
             const visual = document.getElementById('pipelineVisual');
@@ -1401,27 +690,40 @@
             }
         }
 
+        const chatInput = document.getElementById('chatInput');
+        const sendButton = document.getElementById('sendButton');
+        const traceDetails = document.getElementById('traceDetails');
+
+        function syncComposer() {
+            sendButton.disabled = pendingChat !== null || !chatInput.value.trim();
+            sendButton.textContent = pendingChat ? 'Sending…' : 'Send';
+        }
+
         async function sendMessage() {
-            const input = document.getElementById('chatInput');
-            const prompt = input.value.trim();
+            const prompt = chatInput.value.trim();
             if (!prompt || pendingChat) return;
 
             const request = new AbortController();
             pendingChat = request;
-            document.getElementById('sendButton').disabled = true;
+            chatInput.value = '';
+            syncComposer();
             addMessage('user', prompt);
-            input.value = '';
             renderTrace(null);
+            traceDetails.hidden = false;
             setStatusText('pipelineStatus', 'Processing…');
 
             try {
-                const result = await apiPost('/api/shell/think', { prompt, engine: 'hybrid' }, request.signal);
+                const result = await apiPost('/api/shell/think', { prompt, history: conversationHistory }, request.signal);
                 if (pendingChat !== request) return;
                 renderTrace(result.trace);
                 const successful = result.success === true && typeof result.response === 'string' && result.response.trim();
                 setStatusText('pipelineStatus', successful ? 'Completed' : 'Failed');
                 if (successful) {
                     addMessage('ai', result.response, result);
+                    conversationHistory = [...conversationHistory,
+                        { role: 'user', content: [...prompt].slice(0, 4000).join('') },
+                        { role: 'assistant', content: [...result.response].slice(0, 4000).join('') },
+                    ].slice(-6);
                 } else {
                     addMessage('system', result.error || 'The runtime returned no answer.', result);
                 }
@@ -1432,7 +734,7 @@
             } finally {
                 if (pendingChat === request) {
                     pendingChat = null;
-                    document.getElementById('sendButton').disabled = false;
+                    syncComposer();
                 }
             }
         }
@@ -1452,35 +754,64 @@
             addLine('text', value);
             addLine('meta', new Date().toLocaleTimeString());
 
+            const trace = result?.trace;
             if (type === 'ai') {
-                const trace = result.trace;
-                const details = [result.verification?.source_verified === true
-                    ? 'Sources checked' : 'Generated by model · factual verification unavailable'];
-                if (result.model) details.push(`Model: ${result.model}`);
-                if (trace?.output_hash) details.push(`Response SHA-256: ${trace.output_hash}`);
+                const details = [result.generation === 'local_conversation'
+                    ? 'Local conversation response'
+                    : result.verification?.source_verified === true
+                        ? 'Sources checked' : 'Generated by model · factual verification unavailable'];
+                if (result.intent?.language === 'sq') details.push('Albanian');
+                if (result.sources?.includes('/api/genome')) details.push('Genome registry context used');
                 addLine('details', details.join(' · '));
             }
-            if (result?.trace) {
-                const trace = result.trace;
-                const details = [];
-                if (trace.trace_id) details.push(`Trace: ${trace.trace_id}`);
-                if (trace.engine) details.push(`Engine: ${trace.engine}`);
-                if (Number.isFinite(trace.elapsed_ms)) details.push(`Answer time: ${Math.round(trace.elapsed_ms)} ms`);
-                if (trace.echo_detected === true) details.push('Echo detected');
-                if (details.length) addLine('details', details.join(' · '));
+            if (trace) {
+                const entries = [
+                    result.model && `Model: ${result.model}`,
+                    trace.output_hash && `Response SHA-256: ${trace.output_hash}`,
+                    trace.trace_id && `Trace: ${trace.trace_id}`,
+                    trace.engine && `Engine: ${trace.engine}`,
+                    Number.isFinite(trace.elapsed_ms) && `Answer time: ${Math.round(trace.elapsed_ms)} ms`,
+                    trace.echo_detected && 'Echo detected',
+                ].filter(Boolean);
+                if (entries.length) {
+                    const disclosure = document.createElement('details');
+                    disclosure.className = 'details';
+                    const summary = document.createElement('summary');
+                    summary.textContent = 'Response details';
+                    disclosure.appendChild(summary);
+                    for (const entry of entries) {
+                        const line = document.createElement('div');
+                        line.textContent = entry;
+                        disclosure.appendChild(line);
+                    }
+                    message.appendChild(disclosure);
+                }
             }
 
+            document.getElementById('chatWelcome').hidden = true;
+            container.hidden = false;
             container.appendChild(message);
+            document.getElementById('clearChat').disabled = false;
+            document.getElementById('exportChat').disabled = false;
             container.scrollTop = container.scrollHeight;
         }
 
-        function clearChat() {
+        function clearConversation() {
             pendingChat?.abort();
             pendingChat = null;
-            document.getElementById('sendButton').disabled = false;
-            document.getElementById('chatMessages').replaceChildren();
+            conversationHistory = [];
+            syncComposer();
+            const messages = document.getElementById('chatMessages');
+            messages.replaceChildren();
+            messages.hidden = true;
+            document.getElementById('chatWelcome').hidden = false;
+            document.getElementById('clearChat').disabled = true;
+            document.getElementById('exportChat').disabled = true;
+            traceDetails.open = false;
+            traceDetails.hidden = true;
             renderTrace(null);
             setStatusText('pipelineStatus', 'Ready');
+            chatInput.focus();
         }
 
         function exportChat() {
@@ -1498,153 +829,94 @@
             setTimeout(() => URL.revokeObjectURL(a.href), 0);
         }
 
-        // ====================================================================
-        // STATUS ENGINE
-        // ====================================================================
+        function setStatusText(id, value) {
+            const element = document.getElementById(id);
+            if (element.textContent !== value) element.textContent = value;
+        }
 
-            function setStatusText(id, value) {
-                const element = document.getElementById(id);
-                if (element) element.textContent = value;
+        function renderSystemStatus(latency) {
+            const health = runtimeSnapshot.health;
+            const lightningOnline = health?.lightning_service === true;
+            const modelOnline = health?.llm_service === true;
+            const dnaOK = health?.dna_integrity === true;
+            const status = !health ? 'Offline' : lightningOnline && modelOnline && dnaOK ? 'Online' : 'Degraded';
+            document.getElementById('statusDot').className = `dot ${status.toLowerCase()}`;
+            setStatusText('statusOnlineText', status);
+            setStatusText('statusModel', !health ? '—' : modelOnline ? health.llm_model || 'Ready' : 'Unavailable');
+            setStatusText('statusLightning', !health ? '—' : lightningOnline ? 'Online' : 'Unavailable');
+            setStatusText('introIntegrity', !health ? '—' : dnaOK ? 'OK' : 'Check failed');
+            setStatusText('statusHeartbeat', health ? `${latency} ms` : 'Unavailable');
+            setStatusText('statusHash', health?.dna_hash ? `DNA: ${health.dna_hash}` : 'DNA hash unavailable');
+            window.NEUROSONIC_RUNTIME_VERSION = health?.api_version ?? null;
+            setStatusText('runtimeVersion', health?.api_version ? `Version ${health.api_version}` : 'Version unavailable');
+        }
+
+        async function updateStatus() {
+            const started = performance.now();
+            try {
+                const runtime = await apiGet('/api/ui/runtime');
+                if (!runtime.health || !runtime.genome) throw new Error('Incomplete runtime snapshot');
+                runtimeSnapshot = { health: runtime.health, genome: runtime.genome, gram: runtime.gram };
+            } catch {
+                runtimeSnapshot = { health: null, genome: null, gram: null };
             }
+            renderSystemStatus(Math.round(performance.now() - started));
 
-            async function updateStatus() {
-                const started = performance.now();
-                let health;
-                let stats;
-                let genome;
-                let gram;
-                try {
-                    const runtime = await apiGet('/api/ui/runtime');
-                    health = runtime.health;
-                    stats = runtime.lightning;
-                    genome = runtime.genome;
-                    gram = runtime.gram;
-                    if (!health || !stats || !genome) throw new Error('Incomplete runtime snapshot');
-                } catch (error) {
-                    setStatusText('statusHeartbeat', 'Status API: offline');
-                    setStatusText('badgeThink', '—');
-                    setStatusText('introIntegrity', 'DNA integrity unavailable');
-                    setStatusText('statusTide', 'offline');
-                    setStatusText('statusHash', 'DNA hash unavailable');
-                    setStatusText('introHash', 'DNA hash unavailable');
-                    setStatusText('introDate', `🕒 ${new Date().toLocaleString()}`);
-                    const dot = document.getElementById('statusDot');
-                    if (dot) dot.className = 'dot';
-                    setStatusText('statusOnlineText', 'Offline');
-                    return;
-                }
-
-                const ping = Math.max(1, Math.round(performance.now() - started));
-                const isLightningOnline = Boolean(health.lightning_service);
-                const dot = document.getElementById('statusDot');
-                if (dot) dot.className = isLightningOnline ? 'dot online' : 'dot';
-                setStatusText('statusOnlineText', isLightningOnline && health.llm_service === true ? 'Online' : 'Degraded');
-                setStatusText('statusHeartbeat', `Status API: ${ping} ms`);
-                setStatusText('badgeThink', health.llm_service === true && isLightningOnline ? 'Ready' : 'Unavailable');
-                setStatusText('introIntegrity', health.dna_integrity === true ? 'DNA integrity OK' : 'DNA integrity unavailable or failed');
-                setStatusText('statusTide', isLightningOnline ? 'online' : 'degraded');
-
-                const dnaHash = health.dna_hash ? `DNA: ${health.dna_hash}` : 'DNA hash unavailable';
-                setStatusText('statusHash', dnaHash);
-                setStatusText('introHash', dnaHash);
-                setStatusText('introDate', `🕒 ${new Date(Number(health.timestamp) * 1000).toLocaleString()}`);
-                window.NEUROSONIC_RUNTIME_VERSION = health.api_version || '—';
-                setStatusText('settingsVersion', window.NEUROSONIC_RUNTIME_VERSION);
-                setStatusText('runtimeVersion', `Neurosonic AI OE ${window.NEUROSONIC_RUNTIME_VERSION}`);
-
-                const errors = Number(stats.errors || 0);
-                setStatusText('statCpu', stats.total_scans > 0 ? `${Math.round(stats.average_scan_time_ms)} ms` : '—');
-                setStatusText('statGpu', stats.total_processes > 0 ? `${Math.round(stats.average_process_time_ms)} ms` : '—');
-                setStatusText('statMemory', stats.total_prints > 0 ? `${Math.round(stats.average_print_time_ms)} ms` : '—');
-                setStatusText('statTrust', String(errors));
-                setStatusText('statTasks', String(stats.total_scans + stats.total_processes + stats.total_prints + stats.total_pipelines + stats.total_batches));
-
-                if (genome.categories) {
-                    const communicationCount = Array.isArray(genome.categories.communication) ? genome.categories.communication.length : 0;
-                    const agentCount = Array.isArray(genome.categories.agent) ? genome.categories.agent.length : 0;
-                    const marketplaceCount = Array.isArray(genome.categories.economy)
-                        ? genome.categories.economy.length
-                        : 0;
-                    const labsCount = Array.isArray(genome.categories.ai) ? genome.categories.ai.length : 0;
-                    setStatusText('statAgents', String(agentCount));
-                    setStatusText('badgeAgents', String(agentCount));
-                    setStatusText('badgeNodes', String(communicationCount));
-                    setStatusText('badgeLabs', String(labsCount));
-                    setStatusText('badgeMarketplace', String(marketplaceCount));
-                    setStatusText('introAgentsActive', `🤖 Registered agents: ${agentCount}`);
-                    const memoryCount = Array.isArray(genome.categories.memory) ? genome.categories.memory.length : 0;
-                    setStatusText('introMemoryModules', `🧠 Memory modules: ${memoryCount}`);
-                }
-
-                setStatusText('badgeProfile', localStorage.getItem('profile_name') || '—');
-                setStatusText('badgeGram', gram?.configured ? (gram.available ? 'online' : 'offline') : '—');
-                runtimeSnapshot = { health, stats, genome, gram };
-                const activePlugin = NeuroPluginRegistry.activePlugin;
-                if (Object.hasOwn(LIVE_RUNTIME_PLUGINS, activePlugin) || activePlugin === 'settings' || activePlugin === 'gram') {
-                    refreshPlugin();
-                }
+            const active = NeuroPluginRegistry.activePlugin;
+            if (!['think', 'clinical', 'profile'].includes(active)) {
+                NeuroPluginRegistry.render(active, document.getElementById('pluginContent'));
             }
+            setTimeout(updateStatus, 8000);
+        }
 
-        setInterval(updateStatus, 3000);
-
-        // ====================================================================
-        // CLICK HANDLERS FOR NAV
-        // ====================================================================
-
-        document.querySelectorAll('neuro-nav .item[data-plugin]').forEach(el => {
-            el.addEventListener('click', function () {
-                switchPlugin(this.dataset.plugin);
+        menuToggle.addEventListener('click', () => setMenuOpen(menuToggle.getAttribute('aria-expanded') === 'false'));
+        window.addEventListener('hashchange', () => followHash(true));
+        document.querySelectorAll('a[href^="#"]:not(.skip-link)').forEach(link => {
+            link.addEventListener('click', event => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                if (link.hash !== window.location.hash) history.pushState(null, '', link.hash);
+                followHash(true);
             });
         });
-
-        // ====================================================================
-        // KEYBOARD SHORTCUTS
-        // ====================================================================
-
-        document.addEventListener('keydown', function (e) {
-            // Ctrl+K - Focus chat input
-            if (e.ctrlKey && e.key === 'k') {
-                e.preventDefault();
-                document.getElementById('chatInput').focus();
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+                setMenuOpen(false);
+                menuToggle.focus();
             }
-            // Escape - Clear input
-            if (e.key === 'Escape') {
-                document.getElementById('chatInput').blur();
-            }
-            // Ctrl+1-7 - Switch plugins
-            const plugins = ['memory', 'agents', 'knowledge', 'nodes', 'labs', 'marketplace', 'profile'];
-            if (e.ctrlKey && e.key >= '1' && e.key <= '7') {
-                e.preventDefault();
-                const idx = parseInt(e.key) - 1;
-                if (plugins[idx]) switchPlugin(plugins[idx]);
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                if (window.location.hash === '#think') switchPlugin('think');
+                else {
+                    history.pushState(null, '', '#think');
+                    switchPlugin('think');
+                }
+                chatInput.focus();
             }
         });
 
-        // ====================================================================
-        // INIT
-        // ====================================================================
+        chatInput.addEventListener('input', syncComposer);
+        chatInput.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                if (!sendButton.disabled) document.getElementById('chatForm').requestSubmit();
+            }
+        });
+        document.getElementById('chatForm').addEventListener('submit', event => {
+            event.preventDefault();
+            sendMessage();
+        });
+        document.getElementById('clearChat').addEventListener('click', clearConversation);
+        document.getElementById('exportChat').addEventListener('click', exportChat);
 
-        // Load default plugin
-        switchPlugin('memory');
-                    renderFooterLinks();
-            updateStatus();
-
-        // Update time
-                document.getElementById('statusTime').textContent = '🕒 ' + new Date().toISOString().split('T')[0];
-
-                console.log('🧠 NEUROSONIC AI OPERATING ENVIRONMENT');
-                console.log('🏢 ABA GmbH HRB 21069 Bochum');
-                console.log('✉️ clisonix@pm.me');
-                console.log('ℹ️ Plugins loaded:', NeuroPluginRegistry.list());
-                console.log('⌨️ Keyboard shortcuts: Ctrl+K (focus), Ctrl+1-7 (plugins)');
-                console.log('✅ Shell runtime initialized');
-
-        // Dispatch shell ready event
+        followHash();
+        renderFooterLinks();
+        updateStatus();
         document.dispatchEvent(new CustomEvent('shell-ready', {
             detail: {
                 version: window.NEUROSONIC_RUNTIME_VERSION || null,
                 plugins: NeuroPluginRegistry.list(),
-                activePlugin: 'memory'
+                activePlugin: NeuroPluginRegistry.activePlugin,
             }
         }));
     </script>

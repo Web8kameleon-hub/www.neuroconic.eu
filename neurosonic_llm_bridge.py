@@ -71,9 +71,10 @@ class OllamaBridge:
         system: str | None = None,
         temperature: float | None = None,
         top_p: float | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> LLMResult:
         """
-        Gjeneron tekst real permes /api/generate te Ollama.
+        Gjeneron tekst real në Ollama. Kur jepet history përdor /api/chat.
 
         `temperature`/`top_p` mund të mbivendosin default-et e instancës për
         një thirrje të vetme (p.sh. motori "xcl"/kod ka nevojë për
@@ -98,13 +99,19 @@ class OllamaBridge:
                 "num_predict": self.num_predict,
             },
         }
-        if system:
+        endpoint = "/api/generate"
+        if history:
+            endpoint = "/api/chat"
+            payload.pop("prompt")
+            messages = [{"role": "system", "content": system}] if system else []
+            payload["messages"] = [*messages, *history, {"role": "user", "content": prompt}]
+        elif system:
             payload["system"] = system
 
         try:
             body = json.dumps(payload).encode("utf-8")
             req = urllib.request.Request(
-                f"{self.base_url}/api/generate",
+                f"{self.base_url}{endpoint}",
                 data=body,
                 headers={"Content-Type": "application/json", "Accept": "application/json"},
                 method="POST",
@@ -135,7 +142,10 @@ class OllamaBridge:
             return LLMResult(text="", provider="ollama", model=self.model, elapsed_ms=elapsed_ms, error=str(e))
 
         elapsed_ms = (time.time() - started) * 1000
-        text = (data.get("response") or "").strip()
+        data = data if isinstance(data, dict) else {}
+        message = data.get("message")
+        candidate = message.get("content") if history and isinstance(message, dict) else data.get("response")
+        text = candidate.strip() if isinstance(candidate, str) else ""
         tokens = data.get("eval_count")
         if not text:
             error = "empty_response"

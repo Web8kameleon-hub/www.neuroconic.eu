@@ -15,12 +15,13 @@ import time
 import uuid
 from collections import Counter
 from urllib.parse import urlparse
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 # Shto parent directory per import - absolute path
 _project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -47,6 +48,7 @@ from neurosonic_lightning_bridge import (
     ProcessingEngine,
 )
 from neurosonic_llm_bridge import OllamaBridge
+from neurosonic_thinking import ThinkingPipeline
 from neurosonic_ui_designer import PersonalNodeStore, UIDesignEngine
 
 app = FastAPI(
@@ -152,10 +154,16 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ShellHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
 class ShellThinkRequest(BaseModel):
     prompt: str
     engine: ProcessingEngine | None = None
     task_type: str = "auto"
+    history: list[ShellHistoryMessage] = Field(default_factory=list, max_length=6)
 
 
 class SeltenDatenRequest(BaseModel):
@@ -1384,457 +1392,151 @@ _SHELL_THINK_SYSTEM_PROMPT = (
 )
 
 
+def _shell_registry_context(prompt: str) -> list[dict[str, str]]:
+    """Select context from the same package registry that the shell exposes."""
+    tokens = set(re.findall(r"[\w-]+", prompt.casefold()))
+    if not tokens.intersection({"neurosonic", "genome", "hvo", "modules", "modulet", "paketat"}) and not any(
+        token.startswith("ngi-") for token in tokens
+    ):
+        return []
+
+    matches = []
+    for package in _genome_runtime_payload()["packages"]:
+        name = package["name"]
+        package_tokens = set(re.findall(r"[\w-]+", name.casefold())) - {"engine", "service", "neurosonic"}
+        if tokens.intersection(package_tokens) or package["id"].casefold() in tokens:
+            matches.append({key: package[key] for key in ("id", "name", "category", "version", "description")})
+    return matches[:5]
+
+
 @app.post("/api/shell/think")
 async def shell_think(req: ShellThinkRequest):
     started_at = time.time()
-    started_counter = time.perf_counter()
-    trace_id = uuid.uuid4().hex
+    counter = time.perf_counter()
     prompt = req.prompt.strip()
     input_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest() if prompt else ""
+    steps: list[dict[str, Any]] = []
 
-    pipeline_trace: list[dict[str, Any]] = []
-    selected_engine = _resolve_processing_engine(
-        explicit_engine=req.engine,
-        task_type=req.task_type,
-        prompt=prompt,
-        context=None,
-    )
+    def record(name, started, *, status="ok", entered=True, output_hash="", details=None):
+        duration = (time.perf_counter() - started) * 1000 if entered else 0
+        steps.append(_trace_step(name, f"pipeline.{name}", entered, status, duration, input_hash, output_hash, details))
 
+    def reply(status, *, text="", error=None, engine=None, generation=None, intent=None,
+              bridge_result=None, model_result=None, context=None, echo=False):
+        timestamp = time.time()
+        elapsed = (time.perf_counter() - counter) * 1000
+        success = error is None
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest() if text else ""
+        if success:
+            record("response", time.perf_counter(), output_hash=digest, details={"length": len(text)})
+        result = {
+            "success": success,
+            "status": status,
+            "response": text if success else "",
+            "hash": bridge_result.hash if bridge_result else None,
+            "confidence": bridge_result.confidence if bridge_result else None,
+            "engine": engine,
+            "router": engine,
+            "provider": model_result.provider if model_result else None,
+            "model": model_result.model if model_result else None,
+            "execution": "completed" if success else status,
+            "generation": generation,
+            "generated_tokens": model_result.tokens if model_result else None,
+            "intent": intent,
+            "latency_ms": elapsed,
+            "timestamp": timestamp,
+            "verified": False,
+            "verification": {
+                "integrity_verified": False,
+                "source_verified": False,
+                "reasoning_validated": success and generation == "model",
+            },
+            "trace": {
+                "trace_id": trace_id, "engine": engine, "started_at": started_at, "finished_at": timestamp,
+                "elapsed_ms": elapsed, "input_hash": input_hash, "output_hash": digest,
+                "echo_detected": echo, "pipeline": steps,
+            },
+            "sources": ["/api/genome"] if context else [],
+        }
+        if error is not None:
+            result["error"] = error
+            if model_result:
+                result["raw_response"] = text
+        return result
+
+    trace_id = uuid.uuid4().hex
+    record("ui_prompt", counter, status="ok" if prompt else "failed", details={"length": len(prompt)})
     if not prompt:
-        elapsed_ms = (time.perf_counter() - started_counter) * 1000
-        pipeline_trace.append(
-            _trace_step(
-                step="ui_prompt",
-                component="ui.prompt",
-                entered=True,
-                status="failed",
-                duration_ms=elapsed_ms,
-                input_hash_value=input_hash,
-                output_hash_value="",
-                details={"reason": "empty_prompt"},
-            )
-        )
-        return {
-            "success": False,
-            "status": "error",
-            "error": "Prompt is empty",
-            "trace": {
-                "trace_id": trace_id,
-                "engine": selected_engine.value,
-                "started_at": started_at,
-                "finished_at": time.time(),
-                "elapsed_ms": elapsed_ms,
-                "input_hash": input_hash,
-                "output_hash": "",
-                "echo_detected": False,
-                "pipeline": pipeline_trace,
-            },
-            "timestamp": time.time(),
-        }
+        return reply("error", error="Prompt is empty")
 
-    pipeline_trace.append(
-        _trace_step(
-            step="ui_prompt",
-            component="ui.prompt",
-            entered=True,
-            status="ok",
-            duration_ms=0,
-            input_hash_value=input_hash,
-            output_hash_value=input_hash,
-            details={"length": len(prompt)},
-        )
-    )
+    pipeline = ThinkingPipeline()
+    _, detected = pipeline.inspect_prompt(prompt)
+    intent = {"type": detected["type"], "language": detected["language"] if detected["language"] == "sq" else None}
+    for stage in pipeline.steps:
+        name = stage.name.lower()
+        details = intent if name == "intent" else {"words": stage.output_data["words"]}
+        steps.append(_trace_step(name, f"pipeline.{name}", True, "ok", stage.duration * 1000,
+                                 input_hash, "", details))
 
-    bridge_started = time.perf_counter()
-    result = bridge.process(prompt, selected_engine, True)
-    bridge_elapsed_ms = (time.perf_counter() - bridge_started) * 1000
-    pipeline_trace.append(
-        _trace_step(
-            step="bridge_process",
-            component="bridge.runtime",
-            entered=True,
-            status="error" if (result.error or result.status == "error") else "ok",
-            duration_ms=bridge_elapsed_ms,
-            input_hash_value=input_hash,
-            output_hash_value=result.hash or "",
-            details={"engine": selected_engine.value, "result_status": result.status},
-        )
-    )
+    started = time.perf_counter()
+    automatic = req.engine is None and (req.task_type or "auto").strip().lower() == "auto"
+    if detected["greeting"] and automatic:
+        record("planner", started, details={"route": "local_conversation"})
+        greeting = {
+            "mirëmëngjes": "Mirëmëngjes!", "miremengjes": "Mirëmëngjes!",
+            "mirëmbrëma": "Mirëmbrëma!", "mirembrema": "Mirëmbrëma!",
+            "përshëndetje": "Përshëndetje!", "pershendetje": "Përshëndetje!", "tung": "Tung!",
+        }.get(detected["greeting"], "Mirëdita!")
+        return reply("processed", text=f"{greeting} Jam Neurosonic AI. Si mund të të ndihmoj sot?",
+                     engine="local", generation="local_conversation", intent=intent)
 
-    elapsed_ms = (time.perf_counter() - started_counter) * 1000
+    selected = _resolve_processing_engine(req.engine, req.task_type, prompt)
+    record("planner", started, details={"route": selected.value})
+    started = time.perf_counter()
+    history = [message.model_dump() for message in req.history if message.content.strip()]
+    record("memory", started, entered=bool(history), status="ok" if history else "skipped",
+           details={"scope": "current_conversation", "messages": len(history)})
 
-    if result.error or result.status == "error":
-        pipeline_trace.extend(
-            [
-                _trace_step(
-                    step="scanner",
-                    component="pipeline.scanner",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="intent",
-                    component="pipeline.intent",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="planner",
-                    component="pipeline.planner",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="memory",
-                    component="pipeline.memory",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="knowledge",
-                    component="pipeline.knowledge",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="reasoning",
-                    component="pipeline.reasoning",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="validator",
-                    component="pipeline.validator",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                ),
-                _trace_step(
-                    step="response",
-                    component="pipeline.response",
-                    entered=True,
-                    status="failed",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value="",
-                    details={"reason": result.error or "processing_failed"},
-                ),
-            ]
-        )
-        return {
-            "success": False,
-            "status": "service_unavailable",
-            "error": result.error or "Processing failed",
-            "engine": selected_engine.value,
-            "latency_ms": elapsed_ms,
-            "timestamp": time.time(),
-            "verified": False,
-            "verification": {
-                "integrity_verified": False,
-                "source_verified": False,
-                "reasoning_validated": False,
-            },
-            "trace": {
-                "trace_id": trace_id,
-                "engine": selected_engine.value,
-                "started_at": started_at,
-                "finished_at": time.time(),
-                "elapsed_ms": elapsed_ms,
-                "input_hash": input_hash,
-                "output_hash": "",
-                "echo_detected": False,
-                "pipeline": pipeline_trace,
-            },
-            "sources": [],
-        }
+    started = time.perf_counter()
+    context = _shell_registry_context(prompt)
+    record("knowledge", started, status="ok" if context else "no_matches",
+           details={"registry_packages": len(context)})
 
-    _engine_gen_params = _generation_params_for_engine(selected_engine)
-    llm_result = llm_bridge.generate(
-        prompt,
-        system=_SHELL_THINK_SYSTEM_PROMPT,
-        temperature=_engine_gen_params["temperature"],
-        top_p=_engine_gen_params["top_p"],
-    )
-    llm_output_hash = hashlib.sha256(llm_result.text.encode("utf-8")).hexdigest() if llm_result.text else ""
-    pipeline_trace.append(
-        _trace_step(
-            step="llm_generate",
-            component="pipeline.llm",
-            entered=True,
-            status="error" if llm_result.error else "ok",
-            duration_ms=llm_result.elapsed_ms,
-            input_hash_value=input_hash,
-            output_hash_value=llm_output_hash,
-            details={"provider": llm_result.provider, "model": llm_result.model, "error": llm_result.error},
-        )
-    )
+    started = time.perf_counter()
+    bridge_result = await run_in_threadpool(bridge.process, prompt, selected, True)
+    failed = bridge_result.error or bridge_result.status == "error"
+    record("bridge_process", started, status="error" if failed else "ok",
+           output_hash=bridge_result.hash or "", details={"engine": selected.value})
+    if failed:
+        return reply("service_unavailable", error=bridge_result.error or "Processing failed",
+                     engine=selected.value, intent=intent, bridge_result=bridge_result)
 
-    output_text = llm_result.text
-    output_hash = hashlib.sha256(output_text.encode("utf-8")).hexdigest()
-    echo_detected = bool(output_text) and _normalize_for_echo(output_text) == _normalize_for_echo(prompt)
-    provider, model, generated_tokens = llm_result.provider, llm_result.model, llm_result.tokens
-    has_non_empty_output = bool(output_text.strip())
-    reasoning_validated = has_non_empty_output and not echo_detected and not llm_result.error
-    elapsed_ms = (time.perf_counter() - started_counter) * 1000
+    system = _SHELL_THINK_SYSTEM_PROMPT
+    if intent["language"] == "sq":
+        system += " The latest request is likely Albanian. Handle unaccented Albanian spellings and answer in Albanian unless instructed otherwise."
+    if context:
+        system += " Matching records from the public Neurosonic Genome registry: " + json.dumps(context, ensure_ascii=False)
 
-    if not reasoning_validated:
-        execution_status = "degraded" if echo_detected else "failed"
-        if echo_detected:
-            failure_reason = "Echo response detected; no generated reasoning output from provider"
-        elif llm_result.error:
-            failure_reason = f"LLM provider error: {llm_result.error}"
-        else:
-            failure_reason = "No reasoning output returned by provider"
+    started = time.perf_counter()
+    generation_params = _generation_params_for_engine(selected)
+    if history:
+        generation_params = {**generation_params, "history": history}
+    model_result = await run_in_threadpool(llm_bridge.generate, prompt, system=system, **generation_params)
+    record("llm_generate", started, status="error" if model_result.error else "ok",
+           details={"provider": model_result.provider, "model": model_result.model})
 
-        pipeline_trace.extend(
-            [
-                _trace_step(
-                    step="scanner",
-                    component="pipeline.scanner",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value=input_hash,
-                ),
-                _trace_step(
-                    step="intent",
-                    component="pipeline.intent",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value=input_hash,
-                ),
-                _trace_step(
-                    step="planner",
-                    component="pipeline.planner",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value=input_hash,
-                ),
-                _trace_step(
-                    step="memory",
-                    component="pipeline.memory",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value=input_hash,
-                ),
-                _trace_step(
-                    step="knowledge",
-                    component="pipeline.knowledge",
-                    entered=False,
-                    status="not_instrumented",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value=input_hash,
-                ),
-                _trace_step(
-                    step="reasoning",
-                    component="pipeline.reasoning",
-                    entered=True,
-                    status="degraded" if echo_detected else "failed",
-                    duration_ms=0,
-                    input_hash_value=input_hash,
-                    output_hash_value=output_hash,
-                    details={"echo_detected": echo_detected, "provider": provider, "model": model},
-                ),
-                _trace_step(
-                    step="validator",
-                    component="pipeline.validator",
-                    entered=True,
-                    status="failed",
-                    duration_ms=0,
-                    input_hash_value=output_hash,
-                    output_hash_value=result.hash or output_hash,
-                    details={"reasoning_validated": False},
-                ),
-                _trace_step(
-                    step="response",
-                    component="pipeline.response",
-                    entered=True,
-                    status=execution_status,
-                    duration_ms=0,
-                    input_hash_value=result.hash or output_hash,
-                    output_hash_value=output_hash,
-                    details={"reason": failure_reason},
-                ),
-            ]
-        )
+    started = time.perf_counter()
+    output = model_result.text.strip()
+    echo = bool(output) and _normalize_for_echo(output) == _normalize_for_echo(prompt)
+    error = model_result.error or ("Echo response detected" if echo else None)
+    if not output and error is None:
+        error = "No model response"
+    record("validator", started, status="failed" if error else "ok",
+           details={"checks": ["non_empty_output", "anti_echo"]})
 
-        return {
-            "success": False,
-            "status": execution_status,
-            "error": result.error or failure_reason,
-            "response": "",
-            "raw_response": output_text,
-            "hash": result.hash,
-            "confidence": result.confidence,
-            "engine": selected_engine.value,
-            "router": selected_engine.value,
-            "provider": provider,
-            "model": model,
-            "execution": execution_status,
-            "generated_tokens": generated_tokens,
-            "latency_ms": elapsed_ms,
-            "timestamp": time.time(),
-            "verified": False,
-            "verification": {
-                "integrity_verified": False,
-                "source_verified": False,
-                "reasoning_validated": False,
-            },
-            "trace": {
-                "trace_id": trace_id,
-                "engine": selected_engine.value,
-                "started_at": started_at,
-                "finished_at": time.time(),
-                "elapsed_ms": elapsed_ms,
-                "input_hash": input_hash,
-                "output_hash": output_hash,
-                "echo_detected": echo_detected,
-                "pipeline": pipeline_trace,
-            },
-            "sources": [],
-        }
-
-    pipeline_trace.extend(
-        [
-            _trace_step(
-                step="scanner",
-                component="pipeline.scanner",
-                entered=False,
-                status="not_instrumented",
-                duration_ms=0,
-                input_hash_value=input_hash,
-                output_hash_value=input_hash,
-            ),
-            _trace_step(
-                step="intent",
-                component="pipeline.intent",
-                entered=False,
-                status="not_instrumented",
-                duration_ms=0,
-                input_hash_value=input_hash,
-                output_hash_value=input_hash,
-            ),
-            _trace_step(
-                step="planner",
-                component="pipeline.planner",
-                entered=False,
-                status="not_instrumented",
-                duration_ms=0,
-                input_hash_value=input_hash,
-                output_hash_value=input_hash,
-            ),
-            _trace_step(
-                step="memory",
-                component="pipeline.memory",
-                entered=False,
-                status="not_instrumented",
-                duration_ms=0,
-                input_hash_value=input_hash,
-                output_hash_value=input_hash,
-            ),
-            _trace_step(
-                step="knowledge",
-                component="pipeline.knowledge",
-                entered=False,
-                status="not_instrumented",
-                duration_ms=0,
-                input_hash_value=input_hash,
-                output_hash_value=input_hash,
-            ),
-            _trace_step(
-                step="reasoning",
-                component="pipeline.reasoning",
-                entered=True,
-                status="ok",
-                duration_ms=0,
-                input_hash_value=input_hash,
-                output_hash_value=output_hash,
-                details={"echo_detected": False, "provider": provider, "model": model},
-            ),
-            _trace_step(
-                step="validator",
-                component="pipeline.validator",
-                entered=True,
-                status="ok",
-                duration_ms=0,
-                input_hash_value=output_hash,
-                output_hash_value=output_hash,
-                details={"checks": ["non_empty_output", "anti_echo"]},
-            ),
-            _trace_step(
-                step="response",
-                component="pipeline.response",
-                entered=True,
-                status="ok",
-                duration_ms=0,
-                input_hash_value=output_hash,
-                output_hash_value=output_hash,
-                details={"length": len(output_text)},
-            ),
-        ]
-    )
-
-    return {
-        "success": True,
-        "status": result.status,
-        "response": output_text,
-        "hash": result.hash,
-        "confidence": result.confidence,
-        "engine": selected_engine.value,
-        "router": selected_engine.value,
-        "provider": provider,
-        "model": model,
-        "execution": "completed",
-        "generated_tokens": generated_tokens,
-        "latency_ms": elapsed_ms,
-        "timestamp": time.time(),
-        "verified": False,
-        "verification": {
-            "integrity_verified": False,
-            "source_verified": False,
-            "reasoning_validated": reasoning_validated,
-        },
-        "trace": {
-            "trace_id": trace_id,
-            "engine": selected_engine.value,
-            "started_at": started_at,
-            "finished_at": time.time(),
-            "elapsed_ms": elapsed_ms,
-            "input_hash": input_hash,
-            "output_hash": output_hash,
-            "echo_detected": echo_detected,
-            "pipeline": pipeline_trace,
-        },
-        "sources": [],
-    }
+    return reply("degraded" if echo else "failed" if error else bridge_result.status,
+                 text=output, error=error, engine=selected.value, generation="model", intent=intent,
+                 bridge_result=bridge_result, model_result=model_result, context=context, echo=echo)
 
 
 # ========================================================================

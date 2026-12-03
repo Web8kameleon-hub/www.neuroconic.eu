@@ -250,13 +250,9 @@ class ThinkingPipeline:
     def think(self, user_input: str) -> Dict[str, Any]:
         """Executes full thinking pipeline"""
         start_time = time.time()
-        self.steps = []
 
-        # Step 1: Scanner
-        scanned = self._step_scanner(user_input)
-
-        # Step 2: Intent Detection
-        intent = self._step_intent(scanned)
+        # Scanner and intent detection
+        _, intent = self.inspect_prompt(user_input)
 
         # Step 3: Planner
         plan = self._step_planner(intent)
@@ -303,16 +299,27 @@ class ThinkingPipeline:
             ).hexdigest()[:8],
         }
 
+    def inspect_prompt(self, text: str) -> tuple[Dict, Dict]:
+        """Run the same input inspection used by the local thinking pipeline."""
+        self.steps = []
+        scanned = self._step_scanner(text)
+        return scanned, self._step_intent(scanned)
+
     def _step_scanner(self, input_data: str) -> Dict:
         """Step 1: Scanner - analyzes input structure"""
         start = time.time()
 
+        words = re.findall(r"[^\W\d_]+", input_data.casefold())
+        albanian_words = {"mirdita", "mirëdita", "miredita", "mirëmëngjes", "miremengjes", "mirëmbrëma", "mirembrema",
+                          "përshëndetje", "pershendetje", "çfarë", "cfare", "kush", "pse",
+                          "kontrollo", "krijo", "shpjego", "faleminderit", "tung"}
+        albanian = bool(albanian_words.intersection(words)) or any(char in input_data.casefold() for char in "ëç")
         result = {
             "text": input_data,
             "length": len(input_data),
             "words": len(input_data.split()),
             "is_question": "?" in input_data,
-            "language": "sq" if any(c in input_data for c in ["ë", "ç"]) else "en",
+            "language": "sq" if albanian else "en",
         }
 
         self.steps.append(
@@ -334,12 +341,19 @@ class ThinkingPipeline:
 
         text = scanned["text"].lower()
 
-        # Simple intent detection
-        if "check" in text or "verify" in text or "kontrollo" in text:
+        # Only standalone greetings take the greeting route.
+        greeting = re.fullmatch(
+            r"(mirdita|mirëdita|miredita|mirëmëngjes|miremengjes|mirëmbrëma|mirembrema|përshëndetje|pershendetje|tung)"
+            r"(?:[\s,]+neurosonic(?:\s+ai)?)?[.!\s]*",
+            text.strip(),
+        )
+        if greeting:
+            intent_type = "greeting"
+        elif "check" in text or "verify" in text or "kontrollo" in text:
             intent_type = "verification"
         elif "propose" in text or "propoz" in text:
             intent_type = "proposal"
-        elif "what" in text or "who" in text or "cfare" in text or "kush" in text:
+        elif scanned["is_question"] or any(word in text for word in ("what", "who", "cfare", "çfarë", "kush")):
             intent_type = "question"
         elif "create" in text or "krijo" in text:
             intent_type = "creation"
@@ -351,6 +365,7 @@ class ThinkingPipeline:
             "query": scanned["text"],
             "is_question": scanned["is_question"],
             "language": scanned["language"],
+            "greeting": greeting.group(1) if greeting else None,
             "keywords": [
                 w.strip("?!.,;:") for w in text.split() if len(w.strip("?!.,;:")) >= 4
             ][:8],

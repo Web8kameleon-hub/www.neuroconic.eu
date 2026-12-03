@@ -32,17 +32,9 @@ def _lastmod_for(path_rel):
 # ---------------------------------------------------------------------
 PAGES = [
     ("/", "daily", "1.0"),
-    ("/index.html", "daily", "1.0"),
-    ("/dashboard", "daily", "0.9"),
-    ("/dna-ui", "daily", "0.9"),
-    ("/ui-composer", "daily", "0.9"),
-    ("/manifest.webmanifest", "weekly", "0.7"),
-    ("/CHANGELOG.md", "weekly", "0.8"),
     ("/README.md", "weekly", "0.9"),
     ("/README.sq.md", "weekly", "0.9"),
     ("/NO_FAKE_POLICY.md", "monthly", "0.7"),
-    ("/CONTRIBUTING.md", "monthly", "0.6"),
-    ("/SECURITY.md", "monthly", "0.6"),
     ("/docs/Architecture.md", "monthly", "0.8"),
     ("/docs/Constitution.md", "monthly", "0.8"),
     ("/docs/CUDM.md", "monthly", "0.8"),

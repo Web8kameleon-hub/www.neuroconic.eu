@@ -145,6 +145,10 @@ jobs:
             python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=15).read()"
           EOS
 
+      - name: Verify public Lightning SPP domains
+        if: steps.check.outputs.ready == 'true'
+        run: python3 scripts/verify_public_spp_domains.py
+
       - name: Deployment summary
         run: |
           if [ "${{ steps.check.outputs.ready }}" = "true" ]; then

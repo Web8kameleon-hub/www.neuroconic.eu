@@ -14,17 +14,16 @@ def _server_blocks_for(config: str, host_line: str) -> list[str]:
         offset = host_index + len(host_line)
 
 
-def test_spp_domains_route_to_lightning_spp():
-    config = (Path(__file__).parents[1] / "deploy" / "nginx.conf").read_text(
-        encoding="utf-8"
-    )
-    host_line = "server_name scanprocessprint.com www.scanprocessprint.com;"
-    blocks = _server_blocks_for(config, host_line)
+def test_lightning_hosts_use_only_the_release_managed_config():
+    root = Path(__file__).parents[1]
+    config = (root / "deploy" / "nginx.conf").read_text(encoding="utf-8")
+    dockerfile = (root / "Dockerfile.frontend").read_text(encoding="utf-8")
 
-    assert len(blocks) == 2
-    https_block = next(block for block in blocks if "listen 443 ssl;" in block)
-    assert "proxy_pass http://lightning-spp:8080;" in https_block
-    assert "return 302 /ui-composer;" not in https_block
+    assert "scanprocessprint.com" not in config
+    assert "proxy_pass http://lightning-spp:8080" not in config
+    target = "/etc/nginx/conf.d/scanprocessprint.conf"
+    assert f"cp /run/secrets/lightning_edge_config {target}" in dockerfile
+    assert f"cp /edge-config/scanprocessprint.conf {target}" in dockerfile
 
 
 def test_neurosonic_ui_redirect_is_scoped_to_its_own_host():

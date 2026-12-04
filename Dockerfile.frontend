@@ -1,6 +1,17 @@
 FROM nginx:1.27-alpine
 
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+ARG LIGHTNING_EDGE_CONFIG_SHA256
+# Lightning deploys replace this same file when promoting a release.
+RUN --mount=type=bind,source=deploy,target=/edge-config \
+    --mount=type=secret,id=lightning_edge_config \
+    set -eu; \
+    if [ -f /run/secrets/lightning_edge_config ]; then \
+        echo "$LIGHTNING_EDGE_CONFIG_SHA256  /run/secrets/lightning_edge_config" | sha256sum -c -; \
+        cp /run/secrets/lightning_edge_config /etc/nginx/conf.d/scanprocessprint.conf; \
+    elif [ -f /edge-config/scanprocessprint.conf ]; then \
+        cp /edge-config/scanprocessprint.conf /etc/nginx/conf.d/scanprocessprint.conf; \
+    fi
 COPY index.html neurosonic_dashboard.html manifest.webmanifest robots.txt sitemap.xml llms.txt pwa-install.js service-worker.js og-neurosonic.svg /usr/share/nginx/html/
 COPY icons /usr/share/nginx/html/icons
 COPY .well-known /usr/share/nginx/html/.well-known

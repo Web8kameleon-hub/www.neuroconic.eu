@@ -109,7 +109,31 @@ cd "$PROJECT_ROOT"
 
 if [[ "$BUILD_FIRST" == "1" ]]; then
   echo "[0/4] Building application images..."
-  docker compose -f "$COMPOSE_FILE" build backend backend_b web
+  docker compose -f "$COMPOSE_FILE" build backend backend_b
+  lightning_edge_config=/opt/neuroconic/deploy/scanprocessprint.conf
+  if [[ -e "$lightning_edge_config" ]]; then
+    (
+      override="$(mktemp)"
+      trap 'rm -f -- "$override"' EXIT
+      config_sha="$(sha256sum "$lightning_edge_config")"
+      config_sha="${config_sha%% *}"
+      cat > "$override" <<YAML
+services:
+  web:
+    build:
+      args:
+        LIGHTNING_EDGE_CONFIG_SHA256: "${config_sha}"
+      secrets:
+        - lightning_edge_config
+secrets:
+  lightning_edge_config:
+    file: "${lightning_edge_config}"
+YAML
+      docker compose -f "$COMPOSE_FILE" -f "$override" build web
+    )
+  else
+    docker compose -f "$COMPOSE_FILE" build web
+  fi
 fi
 
 echo "[1/4] Ensuring service topology is up..."

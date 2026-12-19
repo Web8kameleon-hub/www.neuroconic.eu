@@ -44,6 +44,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
       margin-bottom: 14px;
       padding: 0 4px;
     }
@@ -71,6 +73,59 @@
       border-radius: 50%;
       background: linear-gradient(135deg, var(--primary), var(--primary-2));
       box-shadow: 0 0 18px rgba(139, 92, 246, 0.7);
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border: 1px solid rgba(181, 191, 255, 0.18);
+      border-radius: 999px;
+      color: #dce5ff;
+      background: rgba(148, 163, 255, 0.06);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .nav-link:hover {
+      transform: translateY(-1px);
+      border-color: rgba(185, 201, 255, 0.34);
+      background: rgba(107, 127, 255, 0.12);
+    }
+
+    .nav-link.active {
+      color: #ffffff;
+      border-color: rgba(126, 240, 194, 0.36);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(76, 201, 240, 0.2));
+    }
+
+    .ai-status {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+    }
+
+    .ai-status.online {
+      background: var(--success);
+      box-shadow: 0 0 12px rgba(126, 240, 194, 0.7);
+    }
+
+    .ai-status.offline {
+      background: #ef6f88;
+      box-shadow: 0 0 12px rgba(239, 111, 136, 0.55);
     }
 
     .card {
@@ -423,6 +478,11 @@
   <div class="wrap">
   <div class="topbar">
     <div class="brand">Neurosonic</div>
+    <nav class="topbar-nav" aria-label="Neurosonic navigation">
+      <a class="nav-link active" href="/dna-ui"><span class="ai-status" id="aiStatusDot"></span>AI Chat</a>
+      <a class="nav-link" href="/dashboard">Modules</a>
+      <a class="nav-link" href="/docs/wiki/Home.md">Services</a>
+    </nav>
   </div>
 
   <div class="card hero">
@@ -934,9 +994,19 @@
         const health = runtime.health || {};
         greeting.textContent = `Panel service: ${health.status || "unavailable"} · ${health.api_version || "version unavailable"}`;
         status.textContent = health.lightning_service ? "Runtime online" : "Runtime degraded";
+        const aiStatusDot = document.getElementById("aiStatusDot");
+        aiStatusDot.classList.toggle("online", health.llm_service === true);
+        aiStatusDot.classList.toggle("offline", health.llm_service !== true);
+        aiStatusDot.title = health.llm_service === true
+          ? `AI ready: ${health.llm_model || "configured model"}`
+          : "AI unavailable";
       } catch (err) {
         greeting.textContent = `Panel service unavailable: ${err.message}`;
         status.textContent = "Runtime unavailable";
+        const aiStatusDot = document.getElementById("aiStatusDot");
+        aiStatusDot.classList.remove("online");
+        aiStatusDot.classList.add("offline");
+        aiStatusDot.title = "AI unavailable";
       }
     }
 

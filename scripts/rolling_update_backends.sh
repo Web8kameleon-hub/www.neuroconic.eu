@@ -6,6 +6,7 @@ PROJECT_ROOT="${PROJECT_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && 
 HEALTH_URL="${HEALTH_URL:-https://127.0.0.1/api/health}"
 THINK_URL="${THINK_URL:-https://127.0.0.1/api/shell/think}"
 HEALTH_TIMEOUT_SECONDS="${HEALTH_TIMEOUT_SECONDS:-90}"
+LLM_TIMEOUT_SECONDS="${LLM_TIMEOUT_SECONDS:-600}"
 POLL_INTERVAL_SECONDS="${POLL_INTERVAL_SECONDS:-2}"
 # A deployment must build from the checked-out revision. Recreating a
 # container without rebuilding keeps the previous image and can report a
@@ -54,6 +55,37 @@ wait_service_healthy() {
     sleep "$poll"
   done
 
+  return 1
+}
+
+wait_llm_ready() {
+  local url="$1"
+  local timeout="$2"
+  local poll="$3"
+  local deadline=$((SECONDS + timeout))
+
+  while (( SECONDS < deadline )); do
+    local payload
+    payload="$(curl -fsS -k --max-time 5 "$url" 2>/dev/null || true)"
+    if python3 - "$payload" <<'PY'
+import json
+import sys
+
+try:
+    health = json.loads(sys.argv[1])
+except (json.JSONDecodeError, IndexError):
+    raise SystemExit(1)
+
+raise SystemExit(0 if health.get("llm_service") is True else 1)
+PY
+    then
+      echo "  ✅ LLM ready (${OLLAMA_MODEL:-configured model})"
+      return 0
+    fi
+    sleep "$poll"
+  done
+
+  echo "LLM did not become ready in time: $url" >&2
   return 1
 }
 
@@ -122,6 +154,8 @@ if ! wait_http_200 "$HEALTH_URL" "$HEALTH_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECON
 fi
 
 echo "  ✅ Initial health OK"
+
+wait_llm_ready "$HEALTH_URL" "$LLM_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"
 
 step=2
 for service in backend backend_b; do

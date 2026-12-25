@@ -49,6 +49,19 @@ jobs:
           echo "zone_id=$zone_id" >> "$GITHUB_OUTPUT"
           echo "Zone ID: $zone_id"
 
+      - name: List Neurosonic origin records
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZONE_ID: ${{ steps.zone.outputs.zone_id }}
+        run: |
+          for name in neurosonic.eu www.neurosonic.eu; do
+            echo "== DNS records for $name =="
+            curl -fsS -X GET "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?name=$name" \
+              -H "Authorization: Bearer $CF_TOKEN" \
+              -H "Content-Type: application/json" |
+              jq '{success, errors, result: [.result[] | {id, type, name, content, proxied, ttl}]}'
+          done
+
       - name: List custom firewall rulesets
         id: list
         env:

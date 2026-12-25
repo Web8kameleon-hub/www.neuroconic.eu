@@ -108,6 +108,9 @@ jobs:
           if [ -d "$DEPLOY_PATH/.git" ]; then
             cd "$DEPLOY_PATH"
             git fetch --all --tags --prune
+            if ! git diff --quiet || ! git diff --cached --quiet; then
+              git stash push -m "pre-autodeploy $GIT_REF"
+            fi
             git checkout main || git checkout "$GIT_REF"
             git reset --hard "origin/main" || git reset --hard "origin/$GIT_REF"
           else

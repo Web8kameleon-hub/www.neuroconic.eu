@@ -47,4 +47,4 @@ jobs:
         shell: bash
         run: |
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -eu; cd '$DEPLOY_PATH'; git fetch --prune origin; git checkout --detach '$DEPLOY_REF'; docker compose up -d --build --remove-orphans; docker compose ps; docker compose exec -T backend python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=15).read()\""
+            "set -eu; cd '$DEPLOY_PATH'; git fetch --prune origin; if ! git diff --quiet || ! git diff --cached --quiet; then git stash push -m 'pre-deploy $DEPLOY_REF'; fi; git checkout --detach '$DEPLOY_REF'; chmod +x ./scripts/rolling_update_backends.sh; ./scripts/rolling_update_backends.sh; docker compose exec -T backend python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=15).read()\""

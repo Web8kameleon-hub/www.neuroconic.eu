@@ -80,7 +80,7 @@ jobs:
       - name: Deploy via SSH
         if: steps.check.outputs.ready == 'true'
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/www.neuroconic.eu' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: "22"
@@ -95,7 +95,7 @@ jobs:
             bash -s -- "$DEPLOY_PATH" "$REPO" "$GIT_REF" \
               "$SECRET_NEUROSONIC_AUTH_SECRET" "$SECRET_STRIPE_SECRET_KEY" "$SECRET_STRIPE_WEBHOOK_SECRET" "$SECRET_STRIPE_PRICE_ID" <<'EOS'
           set -Eeuo pipefail
-          DEPLOY_PATH="${1:-/opt/www.neuroconic.eu}"
+          DEPLOY_PATH="${1:-/opt/neuroconic}"
           REPO="$2"
           GIT_REF="$3"
           SEC_AUTH="${4:-}"
@@ -156,7 +156,7 @@ jobs:
         run: |
           if [ "${{ steps.check.outputs.ready }}" = "true" ]; then
             echo "## Auto-deploy complete" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Target: ${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH || '/opt/www.neuroconic.eu' }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Target: ${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}" >> "$GITHUB_STEP_SUMMARY"
             echo "- Branch: ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Auto-deploy skipped" >> "$GITHUB_STEP_SUMMARY"

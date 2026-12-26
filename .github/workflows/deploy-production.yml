@@ -28,7 +28,7 @@ jobs:
       - name: Validate deployment configuration
         shell: bash
         run: |
-          DEPLOY_PATH="${DEPLOY_PATH:-/opt/www.neuroconic.eu}"
+          DEPLOY_PATH="${DEPLOY_PATH:-/opt/neuroconic}"
           test -n "$DEPLOY_HOST"
           test -n "$DEPLOY_USER"
           test -n "$DEPLOY_SSH_KEY"

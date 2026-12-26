@@ -148,9 +148,11 @@ jobs:
             python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=15).read()"
           EOS
 
-      - name: Verify public Lightning SPP domains
+      - name: Verify Neurosonic public health
         if: steps.check.outputs.ready == 'true'
-        run: python3 scripts/verify_public_spp_domains.py
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 10 \
+            https://neurosonic.eu/api/health
 
       - name: Deployment summary
         run: |

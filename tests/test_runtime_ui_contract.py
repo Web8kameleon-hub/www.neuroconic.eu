@@ -55,6 +55,18 @@ def test_ui_composer_uses_live_panel_services() -> None:
     assert "Mock Magic" not in source
 
 
+def test_clinical_edf_reports_are_local_pdf_protocols_with_expiry() -> None:
+    source = Path("neurosonic_dna_ui.html").read_text(encoding="utf-8")
+
+    assert "edfPdfReport" in source
+    assert "EDF_REPORT_TTL_MS = 10 * 60 * 1000" in source
+    assert "INCOMPLETE_DATA_RECORD" in source
+    assert "buildEdfPdf" in source
+    assert "URL.revokeObjectURL(activeEdfReport.pdfUrl)" in source
+    assert "application/pdf" in source
+    assert "Technical validation only. Not a clinical diagnosis." in source
+
+
 def test_rolling_deploy_retries_the_real_think_smoke() -> None:
     """A transient proxy response must not abort a healthy rolling update."""
     source = Path("scripts/rolling_update_backends.sh").read_text(encoding="utf-8")

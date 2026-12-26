@@ -493,7 +493,12 @@
                         <label for="edfFile">EEG file</label>
                         <input id="edfFile" type="file" accept=".edf" onchange="checkEdfFile(this)">
                         <p id="edfResult" role="status">Choose a file to check its header and record sizes.</p>
-                        <button class="button" id="edfReport" type="button" disabled>Download technical report (JSON)</button>
+                        <div class="actions">
+                            <button class="button" id="edfPdfReport" type="button" disabled>Download reference PDF</button>
+                            <button class="button" id="edfReport" type="button" disabled>Download report JSON</button>
+                        </div>
+                        <p id="edfReportExpiry" role="status"></p>
+                        <p><small>Reference reports remain in browser memory for 10 minutes and expire automatically.</small></p>
                         <a href="https://www.edfplus.info/specs/edfplus.html" target="_blank" rel="noopener noreferrer">EDF+ specification</a>
                     </div>
                     <div class="card">
@@ -517,21 +522,37 @@
         function edfInteger(bytes, offset, length) {
             const text = new TextDecoder().decode(bytes.subarray(offset, offset + length)).trim();
             const value = /^-?\d+$/.test(text) ? Number(text) : NaN;
-            if (!Number.isSafeInteger(value)) throw new Error('Invalid numeric field in the EDF header.');
+            if (!Number.isSafeInteger(value)) {
+                throw createEdfError('INVALID_NUMERIC_HEADER_FIELD', 'Invalid numeric field in the EDF header.');
+            }
             return value;
+        }
+
+        function createEdfError(code, message, details = {}) {
+            const error = new Error(message);
+            error.code = code;
+            error.details = details;
+            return error;
         }
 
         async function inspectEdf(file) {
             const fixedHeader = new Uint8Array(await file.slice(0, 256).arrayBuffer());
             if (fixedHeader.length !== 256 || edfInteger(fixedHeader, 0, 8) !== 0) {
-                throw new Error('Unsupported or incomplete EDF header.');
+                throw createEdfError('INVALID_OR_INCOMPLETE_HEADER', 'Unsupported or incomplete EDF header.', {
+                    header_bytes: fixedHeader.length,
+                    file_bytes: file.size,
+                });
             }
 
             const headerBytes = edfInteger(fixedHeader, 184, 8);
             const declaredRecords = edfInteger(fixedHeader, 236, 8);
             const signals = edfInteger(fixedHeader, 252, 4);
             if (signals < 1 || headerBytes !== 256 * (signals + 1) || file.size < headerBytes) {
-                throw new Error('Signal count and header size do not match.');
+                throw createEdfError('INVALID_SIGNAL_LAYOUT', 'Signal count and header size do not match.', {
+                    header_bytes: headerBytes,
+                    declared_signals: signals,
+                    file_bytes: file.size,
+                });
             }
 
             const reserved = new TextDecoder().decode(fixedHeader.subarray(192, 236)).trim();
@@ -542,51 +563,281 @@
             let annotations = 0;
             for (let index = 0; index < signals; index += 1) {
                 const count = edfInteger(signalHeader, 216 * signals + 8 * index, 8);
-                if (count < 1) throw new Error('A signal has no samples per record.');
+                if (count < 1) {
+                    throw createEdfError('INVALID_SAMPLES_PER_RECORD', 'A signal has no samples per record.', {
+                        signal_index: index + 1,
+                    });
+                }
                 samples += count;
                 if (labels.slice(index * 16, (index + 1) * 16).trim() === 'EDF Annotations') annotations += 1;
             }
-            if (format !== 'EDF' && annotations === 0) throw new Error('Missing EDF+ annotation channel.');
-
-            const records = (file.size - headerBytes) / (samples * 2);
-            if (!Number.isSafeInteger(records) || records < 1
-                || (declaredRecords !== -1 && declaredRecords !== records)) {
-                throw new Error('Data size does not match the EDF record layout.');
+            if (format !== 'EDF' && annotations === 0) {
+                throw createEdfError('MISSING_EDF_PLUS_ANNOTATION_CHANNEL', 'Missing EDF+ annotation channel.', {
+                    format,
+                    declared_signals: signals,
+                });
             }
-            return { format, channels: signals - annotations, records };
+
+            const dataBytes = file.size - headerBytes;
+            const recordBytes = samples * 2;
+            const completeRecords = Math.floor(dataBytes / recordBytes);
+            const partialRecordBytes = dataBytes % recordBytes;
+            const expectedBytes = declaredRecords >= 0
+                ? headerBytes + declaredRecords * recordBytes
+                : headerBytes + completeRecords * recordBytes;
+            if (partialRecordBytes !== 0) {
+                throw createEdfError('INCOMPLETE_DATA_RECORD', 'Data ends inside an EDF data record.', {
+                    format,
+                    channels: signals - annotations,
+                    declared_records: declaredRecords,
+                    complete_records: completeRecords,
+                    partial_record_bytes: partialRecordBytes,
+                    record_bytes: recordBytes,
+                    missing_bytes: recordBytes - partialRecordBytes,
+                    header_bytes: headerBytes,
+                    file_bytes: file.size,
+                    expected_bytes: expectedBytes,
+                });
+            }
+            if (completeRecords < 1 || (declaredRecords !== -1 && declaredRecords !== completeRecords)) {
+                throw createEdfError('RECORD_COUNT_MISMATCH', 'Data size does not match the EDF record layout.', {
+                    format,
+                    channels: signals - annotations,
+                    declared_records: declaredRecords,
+                    complete_records: completeRecords,
+                    record_bytes: recordBytes,
+                    header_bytes: headerBytes,
+                    file_bytes: file.size,
+                    expected_bytes: expectedBytes,
+                });
+            }
+            return {
+                format,
+                channels: signals - annotations,
+                records: completeRecords,
+                declared_records: declaredRecords,
+                header_bytes: headerBytes,
+                record_bytes: recordBytes,
+                file_bytes: file.size,
+                expected_bytes: expectedBytes,
+            };
         }
 
         let edfCheck = 0;
+        let activeEdfReport = null;
+        const EDF_REPORT_TTL_MS = 10 * 60 * 1000;
+        const EDF_VALIDATOR_VERSION = '1.1';
+
+        async function sha256File(file) {
+            const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+            return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
+        }
+
+        function createReferenceId(checkedAt) {
+            const stamp = checkedAt.toISOString().slice(0, 10).replaceAll('-', '');
+            const random = [...crypto.getRandomValues(new Uint8Array(4))]
+                .map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+            return `EDF-${stamp}-${random}`;
+        }
+
+        function buildEdfProtocol(file, result, error, sha256) {
+            const checkedAt = new Date();
+            const details = error?.details || {};
+            const status = error ? (error.code === 'REPORT_GENERATION_ERROR' ? 'ERROR' : 'FAIL') : 'PASS';
+            const code = error?.code || 'VALIDATION_PASSED';
+            return {
+                schema_version: 2,
+                protocol: 'Neurosonic Clinical & Research technical validation',
+                reference_id: createReferenceId(checkedAt),
+                checked_at: checkedAt.toISOString(),
+                expires_at: new Date(checkedAt.getTime() + EDF_REPORT_TTL_MS).toISOString(),
+                status,
+                validator_version: EDF_VALIDATOR_VERSION,
+                check: 'edf_header_and_record_size',
+                sha256,
+                format: result?.format || details.format || 'UNKNOWN',
+                channels: result?.channels ?? details.channels ?? null,
+                declared_records: result?.declared_records ?? details.declared_records ?? null,
+                complete_records: result?.records ?? details.complete_records ?? null,
+                header_bytes: result?.header_bytes ?? details.header_bytes ?? null,
+                record_bytes: result?.record_bytes ?? details.record_bytes ?? null,
+                file_bytes: result?.file_bytes ?? details.file_bytes ?? file.size,
+                expected_bytes: result?.expected_bytes ?? details.expected_bytes ?? null,
+                missing_bytes: details.missing_bytes ?? 0,
+                findings: [{
+                    code,
+                    severity: error ? 'error' : 'info',
+                    message: error?.message || 'EDF header and complete data-record layout are valid.',
+                    ...details,
+                }],
+                disclaimer: 'Technical validation only. Not a clinical diagnosis.',
+                privacy: 'Generated in browser memory. Source EDF and metadata were not uploaded.',
+            };
+        }
+
+        function pdfSafeText(value) {
+            return String(value)
+                .normalize('NFKD')
+                .replace(/[^\x20-\x7e]/g, '')
+                .replaceAll('\\', '\\\\')
+                .replaceAll('(', '\\(')
+                .replaceAll(')', '\\)');
+        }
+
+        function buildEdfPdf(protocol) {
+            const lines = [
+                'NEUROSONIC - Clinical & Research',
+                'Technical EDF Validation Protocol',
+                '',
+                `Reference ID: ${protocol.reference_id}`,
+                `Checked UTC: ${protocol.checked_at}`,
+                `Expires UTC: ${protocol.expires_at}`,
+                `Status: ${protocol.status}`,
+                '',
+                `Format: ${protocol.format}`,
+                `Channels: ${protocol.channels ?? 'not available'}`,
+                `Declared records: ${protocol.declared_records ?? 'not available'}`,
+                `Complete records: ${protocol.complete_records ?? 'not available'}`,
+                `Header bytes: ${protocol.header_bytes ?? 'not available'}`,
+                `Record bytes: ${protocol.record_bytes ?? 'not available'}`,
+                `File bytes: ${protocol.file_bytes}`,
+                `Expected bytes: ${protocol.expected_bytes ?? 'not available'}`,
+                `Missing bytes: ${protocol.missing_bytes}`,
+                `SHA-256: ${protocol.sha256}`,
+                `Validator version: ${protocol.validator_version}`,
+                '',
+                ...protocol.findings.flatMap(finding => [
+                    `Finding: ${finding.code}`,
+                    `Severity: ${finding.severity}`,
+                    `Message: ${finding.message}`,
+                ]),
+                '',
+                protocol.disclaimer,
+                protocol.privacy,
+            ];
+            const commands = lines.map((line, index) =>
+                `BT /F1 ${index === 0 || index === 1 ? '16' : '9'} Tf 54 ${770 - index * 13} Td (${pdfSafeText(line)}) Tj ET`
+            ).join('\n');
+            const objects = [
+                '<< /Type /Catalog /Pages 2 0 R >>',
+                '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+                '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+                `<< /Length ${commands.length} >>\nstream\n${commands}\nendstream`,
+                '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+            ];
+            let pdf = '%PDF-1.4\n';
+            const offsets = [0];
+            objects.forEach((object, index) => {
+                offsets.push(pdf.length);
+                pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+            });
+            const xref = pdf.length;
+            pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+            for (let index = 1; index < offsets.length; index += 1) {
+                pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+            }
+            pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+            return new Blob([pdf], { type: 'application/pdf' });
+        }
+
+        function clearEdfReport() {
+            if (!activeEdfReport) return;
+            clearTimeout(activeEdfReport.expiryTimer);
+            clearInterval(activeEdfReport.countdownTimer);
+            URL.revokeObjectURL(activeEdfReport.pdfUrl);
+            activeEdfReport = null;
+            for (const id of ['edfPdfReport', 'edfReport']) {
+                const button = document.getElementById(id);
+                if (button) {
+                    button.disabled = true;
+                    button.onclick = null;
+                }
+            }
+            const expiry = document.getElementById('edfReportExpiry');
+            if (expiry) expiry.textContent = 'Reference report expired and was removed from browser memory.';
+        }
+
+        function publishEdfReport(protocol) {
+            clearEdfReport();
+            const pdfBlob = buildEdfPdf(protocol);
+            const expiresAt = Date.parse(protocol.expires_at);
+            const pdfUrl = URL.createObjectURL(pdfBlob);
+            const pdfButton = document.getElementById('edfPdfReport');
+            const jsonButton = document.getElementById('edfReport');
+            const json = JSON.stringify(protocol, null, 2);
+            pdfButton.onclick = () => downloadUrl(pdfUrl, `${protocol.reference_id}.pdf`);
+            jsonButton.onclick = () => downloadFile(json, `${protocol.reference_id}.json`, 'application/json');
+            pdfButton.disabled = false;
+            jsonButton.disabled = false;
+
+            const countdownTimer = setInterval(() => {
+                const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+                const expiry = document.getElementById('edfReportExpiry');
+                if (expiry) expiry.textContent = `Available for ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+            }, 1000);
+            const expiryTimer = setTimeout(clearEdfReport, Math.max(0, expiresAt - Date.now()));
+            activeEdfReport = { pdfUrl, expiryTimer, countdownTimer, protocol };
+        }
+
+        function restoreEdfReport() {
+            if (!activeEdfReport) return;
+            const expiresAt = Date.parse(activeEdfReport.protocol.expires_at);
+            if (expiresAt <= Date.now()) {
+                clearEdfReport();
+                return;
+            }
+            const pdfButton = document.getElementById('edfPdfReport');
+            const jsonButton = document.getElementById('edfReport');
+            if (!pdfButton || !jsonButton) return;
+            pdfButton.onclick = () => downloadUrl(activeEdfReport.pdfUrl, `${activeEdfReport.protocol.reference_id}.pdf`);
+            jsonButton.onclick = () => downloadFile(
+                JSON.stringify(activeEdfReport.protocol, null, 2),
+                `${activeEdfReport.protocol.reference_id}.json`,
+                'application/json'
+            );
+            pdfButton.disabled = false;
+            jsonButton.disabled = false;
+            const expiry = document.getElementById('edfReportExpiry');
+            const seconds = Math.ceil((expiresAt - Date.now()) / 1000);
+            if (expiry) expiry.textContent = `Available for ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+        }
+
+        document.addEventListener('plugin-mounted', event => {
+            if (event.detail?.name === 'clinical') restoreEdfReport();
+        });
 
         async function checkEdfFile(input) {
             const sequence = ++edfCheck;
             const output = document.getElementById('edfResult');
-            const report = document.getElementById('edfReport');
-            report.disabled = true;
-            report.onclick = null;
+            clearEdfReport();
             const file = input.files[0];
             if (!file) {
                 output.textContent = 'Choose a file to check its header and record sizes.';
                 return;
             }
             output.textContent = 'Checking file…';
+            let result = null;
+            let validationError = null;
             try {
-                const result = await inspectEdf(file);
-                if (sequence !== edfCheck) return;
-                output.textContent = `${result.format} structure check passed · ${result.channels} signals · ${result.records} data records.`;
-                const payload = {
-                    schema_version: 1,
-                    check: 'edf_header_and_record_size',
-                    checked_at: new Date().toISOString(),
-                    ...result,
-                };
-                report.onclick = () => downloadFile(
-                    JSON.stringify(payload, null, 2), 'neurosonic-edf-check.json', 'application/json'
-                );
-                report.disabled = false;
+                result = await inspectEdf(file);
             } catch (error) {
+                validationError = error;
+            }
+            try {
+                const protocol = buildEdfProtocol(file, result, validationError, await sha256File(file));
                 if (sequence !== edfCheck) return;
-                output.textContent = error.message || 'The file could not be checked.';
+                output.textContent = validationError
+                    ? `${protocol.status}: ${validationError.message}`
+                    : `${protocol.status}: ${result.format} structure check passed · ${result.channels} signals · ${result.records} data records.`;
+                publishEdfReport(protocol);
+            } catch {
+                const protocol = buildEdfProtocol(
+                    file, result, createEdfError('REPORT_GENERATION_ERROR', 'The validation report could not be generated.'),
+                    'unavailable'
+                );
+                if (sequence !== edfCheck) return;
+                output.textContent = 'ERROR: The validation report could not be generated.';
+                publishEdfReport(protocol);
             }
         }
 
@@ -890,11 +1141,16 @@
 
         function downloadFile(content, filename, contentType) {
             const blob = new Blob([content], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            downloadUrl(url, filename);
+            setTimeout(() => URL.revokeObjectURL(url), 0);
+        }
+
+        function downloadUrl(url, filename) {
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
+            a.href = url;
             a.download = filename;
             a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 0);
         }
 
         function setStatusText(id, value) {

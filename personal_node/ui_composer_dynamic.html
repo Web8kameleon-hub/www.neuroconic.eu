@@ -540,11 +540,11 @@
         <div class="grid">
           <div>
             <label for="profile">Profile ID</label>
-            <input id="profile" title="Profile identifier" placeholder="Profile identifier" />
+            <input id="profile" title="Profile identifier" value="default" placeholder="Profile identifier" />
           </div>
           <div>
             <label for="owner">Owner ID</label>
-            <input id="owner" title="Owner identifier" placeholder="Owner identifier" />
+            <input id="owner" title="Owner identifier" value="local-user" placeholder="Owner identifier" />
           </div>
         </div>
         <div class="row-actions">
@@ -672,6 +672,8 @@
     }
 
     const chatHistory = [];
+    const DEFAULT_PROFILE_ID = "default";
+    const DEFAULT_OWNER_ID = "local-user";
 
     function requiredValue(id, label) {
       const value = document.getElementById(id).value.trim();
@@ -830,7 +832,11 @@
     }
 
     function getProfileId() {
-      return requiredValue("profile", "Profile ID");
+      return document.getElementById("profile").value.trim() || DEFAULT_PROFILE_ID;
+    }
+
+    function getOwnerId() {
+      return document.getElementById("owner").value.trim() || DEFAULT_OWNER_ID;
     }
 
     function updateBoardStatus(text) {
@@ -1052,8 +1058,8 @@
       const typingEl = appendTypingIndicator();
 
       try {
-        const profileId = requiredValue("profile", "Profile ID");
-        const ownerId = requiredValue("owner", "Owner ID");
+        const profileId = getProfileId();
+        const ownerId = getOwnerId();
         const data = await postJson("/api/ui/chat", {
           message,
           profile_id: profileId,
@@ -1093,8 +1099,8 @@
         const prompt = requiredValue("designPrompt", "Panel request");
         const data = await postJson("/api/ui/design", {
           prompt,
-          profile_id: requiredValue("profile", "Profile ID"),
-          owner_id: requiredValue("owner", "Owner ID"),
+          profile_id: getProfileId(),
+          owner_id: getOwnerId(),
           preferences: {},
           save
         });

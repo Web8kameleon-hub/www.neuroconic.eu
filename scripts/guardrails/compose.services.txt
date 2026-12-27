@@ -2,6 +2,7 @@ ollama
 ollama-pull
 lightning-spp
 gram
+megalayer
 backend
 backend_b
 web

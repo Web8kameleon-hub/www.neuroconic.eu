@@ -10,8 +10,11 @@ curl --fail https://neurosonic.eu/api/health
 curl --fail https://neurosonic.eu/api/shell/health
 ```
 
-Deploy-i është i shëndetshëm kur tre container-at janë `healthy`, API kthen
-`status: healthy` dhe `lightning_spp.status` është `active`.
+Deploy-i është i shëndetshëm vetëm kur shërbimet e deklaruara në
+`scripts/guardrails/compose.services.txt` janë të nisura, healthcheck-et e tyre
+janë `healthy`, dhe `/api/ui/runtime` raporton komponentët me gjendjen e tyre
+të vërtetë. `available: true` nuk është pretendim faktesh; për GRAM dhe
+MEGALAYER do të lexohet nga health/status i shërbimit.
 
 ```bash
 docker compose logs -f --tail=200
@@ -39,6 +42,30 @@ docker compose exec backend python -c \
   "import urllib.request; print(urllib.request.urlopen('http://lightning-spp:8080/health').read().decode())"
 ```
 
+## GRAM ose MEGALAYER janë unavailable
+
+Imazhet kanonike janë private në GHCR. Deployment workflow kërkon sekretet
+`GHCR_USERNAME` (opsional; default Web8kameleon-hub) dhe `GHCR_TOKEN` me
+vetëm `read:packages`. Workflow krijon një `DOCKER_CONFIG` të përkohshëm dhe e
+fshin pas deploy-it.
+
+Për sinkronizimin e repo-ve private, configure `GRAM_GITHUB_TOKEN` si një
+fine-grained token me vetëm `Contents: read` dhe `Metadata: read`, të kufizuar
+te owner `Web8kameleon-hub`.
+
+```bash
+docker compose ps gram megalayer
+docker compose logs --tail=200 gram megalayer
+docker compose exec backend python -c \
+  "import urllib.request; print(urllib.request.urlopen('http://gram:9710/health').read().decode())"
+docker compose exec backend python -c \
+  "import urllib.request; print(urllib.request.urlopen('http://megalayer:8040/health').read().decode())"
+```
+
+MEGALAYER raporton veçmas hapësirën `declared` dhe ekzekutimet `measured`.
+Kërkesa e përfunduar me `OUTPUT_CONTRACT_PASSED` vërteton vetëm kontratën e
+output-it, jo saktësinë faktuale, inteligjencën ose kapacitetin e prodhimit.
+
 ## Monitorimi
 
 - uptime check çdo minutë për `/healthz` dhe `/api/health`;
@@ -50,7 +77,7 @@ docker compose exec backend python -c \
 
 1. Izolo trafikun ose aktivizo maintenance page.
 2. Ruaj logjet dhe gjendjen për analizë.
-3. Rikthe imazhin e fundit të njohur si të mirë.
+3. Rikthe digest-in e fundit të njohur si të mirë; mos përdor `latest`.
 4. Rikthe volume vetëm kur të dhënat janë dëmtuar.
 5. Verifiko health checks dhe Scan → Process → Print.
 6. Dokumento shkakun, ndikimin dhe masat parandaluese.

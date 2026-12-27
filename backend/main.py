@@ -52,6 +52,10 @@ from neurosonic_lightning_bridge import (
     ProcessingEngine,
 )
 from neurosonic_llm_bridge import OllamaBridge
+from neurosonic_megalayer_adapter import (
+    CanonicalMegaLayerAdapter,
+    MegaLayerAdapterError,
+)
 from neurosonic_open_data import OpenDataRegistry
 from neurosonic_thinking import ThinkingPipeline
 from neurosonic_ui_designer import PersonalNodeStore, UIDesignEngine
@@ -128,7 +132,8 @@ def _request_rate_key(request: Request) -> str:
 
 @app.middleware("http")
 async def limit_chat_requests(request: Request, call_next):
-    if request.method == "POST" and request.url.path == "/api/shell/think":
+    limited_paths = {"/api/shell/think", "/api/megalayer/process"}
+    if request.method == "POST" and request.url.path in limited_paths:
         allowed, retry_after = chat_rate_limiter.acquire(_request_rate_key(request))
         if not allowed:
             return JSONResponse(
@@ -155,6 +160,7 @@ personal_node_store = PersonalNodeStore(root_dir=os.path.join(_project_root, "pe
 auth = NeurosonicAuth(root_dir=os.path.join(_project_root, "personal_node", "auth"))
 payments = NeurosonicPayments(auth=auth)
 gram_adapter = CanonicalGramAdapter()
+megalayer_adapter = CanonicalMegaLayerAdapter()
 cloud_bridge = ClisonixAuthBillingBridge()
 open_data_registry = OpenDataRegistry()
 
@@ -250,6 +256,18 @@ class ShellThinkRequest(BaseModel):
         if not prompt:
             raise ValueError("Prompt cannot be empty")
         return prompt
+
+
+class MegaLayerProcessRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=10_000)
+
+    @field_validator("query")
+    @classmethod
+    def validate_query(cls, value: str) -> str:
+        query = value.strip()
+        if not query:
+            raise ValueError("Query cannot be empty")
+        return query
 
 
 class SeltenDatenRequest(BaseModel):
@@ -856,6 +874,7 @@ async def ui_runtime():
         "lightning": bridge.get_statistics(),
         "genome": _genome_runtime_payload(),
         "gram": gram_adapter.status(),
+        "megalayer": megalayer_adapter.status(),
         "cloud": cloud_bridge.status(),
         "open_data": open_data_registry.stats(),
     }
@@ -909,6 +928,24 @@ async def cloud_bridge_status():
 async def gram_health():
     """Expose the canonical GRAM connection state without inventing a fallback."""
     return gram_adapter.status()
+
+
+@app.get("/api/megalayer/health")
+async def megalayer_health():
+    """Expose the canonical MegaLayer state without inventing fallback data."""
+    return megalayer_adapter.status()
+
+
+@app.post("/api/megalayer/process")
+async def megalayer_process(req: MegaLayerProcessRequest):
+    """Execute one bounded query through the canonical MegaLayer service."""
+    payload = req.model_dump() if hasattr(req, "model_dump") else req.dict()
+    try:
+        return await run_in_threadpool(megalayer_adapter.process, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except MegaLayerAdapterError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/gram/json")

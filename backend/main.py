@@ -431,7 +431,7 @@ _ENGINE_GENERATION_PARAMS: dict[ProcessingEngine, dict[str, float]] = {
 }
 
 
-def _generation_params_for_engine(engine: ProcessingEngine) -> dict[str, float | None]:
+def _generation_params_for_engine(engine: ProcessingEngine) -> dict[str, Any]:
     params = _ENGINE_GENERATION_PARAMS.get(engine, {})
     return {"temperature": params.get("temperature"), "top_p": params.get("top_p")}
 
@@ -1026,19 +1026,20 @@ async def ui_chat(req: UIChatRequest, request: Request):
         # Noisy/repetitive reply: retry once with the same prompt before
         # accepting it (small local models sometimes recover on retry).
 
-    if llm_result.error or not plan:
+    llm_error = llm_result.error if llm_result is not None else "no response"
+    if llm_result is None or llm_error or not plan:
         # LLM didn't respond, or returned text that wasn't valid JSON: never
         # fake success, just an honest message and the existing schema (if any).
         return {
             "success": False,
             "reply": (
                 "I couldn't generate the panel this time "
-                f"({llm_result.error or 'unformatted response'}). Please try "
+                f"({llm_error or 'unformatted response'}). Please try "
                 "rephrasing your request."
             ),
             "profile_id": req.profile_id,
             "schema": existing_schema,
-            "llm_error": llm_result.error,
+            "llm_error": llm_error,
             "timestamp": time.time(),
         }
 
@@ -1083,8 +1084,8 @@ async def ui_chat(req: UIChatRequest, request: Request):
         "experience_film": film,
         "saved": req.save,
         "storage": save_meta,
-        "provider": llm_result.provider,
-        "model": llm_result.model,
+        "provider": llm_result.provider if llm_result else None,
+        "model": llm_result.model if llm_result else None,
         "timestamp": time.time(),
     }
 
@@ -1624,9 +1625,13 @@ async def shell_think(req: ShellThinkRequest):
 
     started = time.perf_counter()
     generation_params = _generation_params_for_engine(selected)
-    if history:
-        generation_params = {**generation_params, "history": history}
-    model_result = await run_in_threadpool(llm_bridge.generate, prompt, system=system, **generation_params)
+    model_result = await run_in_threadpool(
+        llm_bridge.generate,
+        prompt,
+        system=system,
+        history=history or None,
+        **generation_params,
+    )
     record("llm_generate", started, status="error" if model_result.error else "ok",
            details={"provider": model_result.provider, "model": model_result.model})
 

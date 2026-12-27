@@ -56,12 +56,15 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GRAM_GITHUB_TOKEN: ${{ secrets.GRAM_GITHUB_TOKEN }}
         run: |
-          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] && [ -n "$DEPLOY_SSH_KEY" ]; then
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] && [ -n "$DEPLOY_SSH_KEY" ] \
+            && [ -n "$GHCR_TOKEN" ] && [ -n "$GRAM_GITHUB_TOKEN" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::DEPLOY_HOST, DEPLOY_USER, or DEPLOY_SSH_KEY secret is not set; skipping deploy step."
+            echo "::warning::Deployment secrets are incomplete. Required: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, GHCR_TOKEN, GRAM_GITHUB_TOKEN."
           fi
 
       - name: Checkout
@@ -90,11 +93,18 @@ jobs:
           SECRET_STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           SECRET_STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           SECRET_STRIPE_PRICE_ID: ${{ secrets.STRIPE_PRICE_ID }}
+          SECRET_GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || github.repository_owner }}
+          SECRET_GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          SECRET_GRAM_GITHUB_TOKEN: ${{ secrets.GRAM_GITHUB_TOKEN }}
         run: |
           ssh -i ~/.ssh/id_ed25519 -p "$DEPLOY_PORT" -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
             bash -s -- "$DEPLOY_PATH" "$REPO" "$GIT_REF" \
-              "$SECRET_NEUROSONIC_AUTH_SECRET" "$SECRET_STRIPE_SECRET_KEY" "$SECRET_STRIPE_WEBHOOK_SECRET" "$SECRET_STRIPE_PRICE_ID" <<'EOS'
+              "$SECRET_NEUROSONIC_AUTH_SECRET" "$SECRET_STRIPE_SECRET_KEY" \
+              "$SECRET_STRIPE_WEBHOOK_SECRET" "$SECRET_STRIPE_PRICE_ID" \
+              "$SECRET_GHCR_USERNAME" "$SECRET_GHCR_TOKEN" \
+              "$SECRET_GRAM_GITHUB_TOKEN" <<'EOS'
           set -Eeuo pipefail
+          umask 077
           DEPLOY_PATH="${1:-/opt/neuroconic}"
           REPO="$2"
           GIT_REF="$3"
@@ -102,6 +112,9 @@ jobs:
           SEC_STRIPE_KEY="${5:-}"
           SEC_STRIPE_WEBHOOK="${6:-}"
           SEC_STRIPE_PRICE="${7:-}"
+          GHCR_USERNAME="${8:-Web8kameleon-hub}"
+          GHCR_TOKEN="${9:-}"
+          SEC_GRAM_GITHUB_TOKEN="${10:-}"
           REPO_URL="https://github.com/${REPO}.git"
 
           mkdir -p "$DEPLOY_PATH"
@@ -140,6 +153,24 @@ jobs:
           sync_env_var "STRIPE_SECRET_KEY" "$SEC_STRIPE_KEY"
           sync_env_var "STRIPE_WEBHOOK_SECRET" "$SEC_STRIPE_WEBHOOK"
           sync_env_var "STRIPE_PRICE_ID" "$SEC_STRIPE_PRICE"
+          sync_env_var "GRAM_GITHUB_TOKEN" "$SEC_GRAM_GITHUB_TOKEN"
+
+          [ -n "$GHCR_TOKEN" ] || {
+            echo "GHCR_TOKEN is required for private production images." >&2
+            exit 1
+          }
+          [ -n "$SEC_GRAM_GITHUB_TOKEN" ] || {
+            echo "GRAM_GITHUB_TOKEN is required for private repository sync." >&2
+            exit 1
+          }
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          cleanup_registry_auth() {
+            rm -rf "$DOCKER_CONFIG"
+          }
+          trap cleanup_registry_auth EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "$GHCR_USERNAME" --password-stdin
 
           docker compose -f docker-compose.yml config -q
           chmod +x ./scripts/rolling_update_backends.sh
@@ -162,5 +193,5 @@ jobs:
             echo "- Branch: ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Auto-deploy skipped" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Reason: DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY secrets not configured." >> "$GITHUB_STEP_SUMMARY"
+            echo "- Reason: required deployment, GHCR, or GRAM token secrets are not configured." >> "$GITHUB_STEP_SUMMARY"
           fi

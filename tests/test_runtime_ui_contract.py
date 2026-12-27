@@ -25,6 +25,15 @@ def test_dna_shell_uses_the_unified_runtime_contract() -> None:
     assert "3,847 nodes" not in source
 
 
+def test_dna_shell_exposes_truthful_megalayer_runtime() -> None:
+    source = Path("neurosonic_dna_ui.html").read_text(encoding="utf-8")
+
+    assert "data-plugin=\"megalayer\"" in source
+    assert "renderMegaLayerRuntime" in source
+    assert "megalayer: runtime.megalayer" in source
+    assert "Declared · not an executed workload count" in source
+
+
 def test_gram_adapter_reports_missing_configuration_without_fallback() -> None:
     """GRAM stays unavailable until a canonical endpoint is explicitly configured."""
     status = CanonicalGramAdapter(base_url="").status()
@@ -72,6 +81,30 @@ def test_compose_wires_canonical_gram_on_internal_network() -> None:
     assert "GRAM_GITHUB_LEVEL: ${GRAM_GITHUB_LEVEL:-content}" in compose
     assert "GRAM_GITHUB_CONTENT_ENABLED=true" in env_example
     assert "GRAM_GITHUB_TOKEN=" in env_example
+
+
+def test_compose_wires_canonical_megalayer_on_internal_network() -> None:
+    compose = Path("docker-compose.yml").read_text(encoding="utf-8")
+    env_example = Path(".env.example").read_text(encoding="utf-8")
+
+    assert "ghcr.io/web8kameleon-hub/clisonix.com-megalayer:latest" in compose
+    assert "NEUROSONIC_MEGALAYER_BASE_URL: http://megalayer:8040" in compose
+    assert "MEGALAYER_IMAGE=" in env_example
+    assert "MEGA_MAX_QUERY_CHARS=10000" in env_example
+
+
+def test_deploy_workflows_authenticate_private_runtime_images() -> None:
+    workflows = [
+        Path(".github/workflows/autodeploy.yml").read_text(encoding="utf-8"),
+        Path(".github/workflows/deploy-production.yml").read_text(encoding="utf-8"),
+    ]
+
+    for workflow in workflows:
+        assert "GHCR_TOKEN" in workflow
+        assert "GRAM_GITHUB_TOKEN" in workflow
+        assert 'docker login ghcr.io' in workflow
+        assert 'DOCKER_CONFIG="$(mktemp -d)"' in workflow
+        assert 'trap cleanup_registry_auth EXIT' in workflow
 
 
 def test_pwa_starts_in_live_shell_without_cached_html_routes() -> None:

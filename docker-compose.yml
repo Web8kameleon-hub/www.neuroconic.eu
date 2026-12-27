@@ -114,6 +114,26 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  megalayer:
+    image: ${MEGALAYER_IMAGE:-ghcr.io/web8kameleon-hub/clisonix.com-megalayer:latest}
+    restart: unless-stopped
+    environment:
+      MEGA_MAX_QUERY_CHARS: ${MEGA_MAX_QUERY_CHARS:-10000}
+      MEGALAYER_MAX_QUERY_CHARS: ${MEGALAYER_MAX_QUERY_CHARS:-10000}
+      MEGA_CACHE_MAX_SIZE: ${MEGA_CACHE_MAX_SIZE:-256}
+      MEGA_CACHE_TTL_S: ${MEGA_CACHE_TTL_S:-300}
+      MEGALAYER_REQUEST_TIMEOUT_SECONDS: ${MEGALAYER_REQUEST_TIMEOUT_SECONDS:-15}
+    expose:
+      - "8040"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8040/health', timeout=5)"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
   backend:
     build:
       context: .
@@ -125,6 +145,8 @@ services:
       ollama:
         condition: service_healthy
       gram:
+        condition: service_healthy
+      megalayer:
         condition: service_healthy
     env_file:
       - path: .env
@@ -141,6 +163,7 @@ services:
       OLLAMA_REPEAT_PENALTY: ${OLLAMA_REPEAT_PENALTY:-1.15}
       OLLAMA_NUM_PREDICT: ${OLLAMA_NUM_PREDICT:--1}
       NEUROSONIC_GRAM_BASE_URL: http://gram:9710
+      NEUROSONIC_MEGALAYER_BASE_URL: http://megalayer:8040
       CORS_ORIGINS: ${CORS_ORIGINS:-https://neurosonic.eu,https://www.neurosonic.eu}
       PYTHONUNBUFFERED: "1"
       PYTHONUTF8: "1"
@@ -170,6 +193,8 @@ services:
         condition: service_healthy
       gram:
         condition: service_healthy
+      megalayer:
+        condition: service_healthy
     env_file:
       - path: .env
         required: false
@@ -185,6 +210,7 @@ services:
       OLLAMA_REPEAT_PENALTY: ${OLLAMA_REPEAT_PENALTY:-1.15}
       OLLAMA_NUM_PREDICT: ${OLLAMA_NUM_PREDICT:--1}
       NEUROSONIC_GRAM_BASE_URL: http://gram:9710
+      NEUROSONIC_MEGALAYER_BASE_URL: http://megalayer:8040
       CORS_ORIGINS: ${CORS_ORIGINS:-https://neurosonic.eu,https://www.neurosonic.eu}
       PYTHONUNBUFFERED: "1"
       PYTHONUTF8: "1"

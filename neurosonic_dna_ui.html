@@ -251,6 +251,7 @@
                 <a class="nav-link" href="#agents" data-plugin="agents"><span class="nav-icon" aria-hidden="true">◎</span>Agents</a>
                 <a class="nav-link" href="#nodes" data-plugin="nodes"><span class="nav-icon" aria-hidden="true">↔</span>Communication</a>
                 <a class="nav-link" href="#gram" data-plugin="gram"><span class="nav-icon" aria-hidden="true">⌘</span>GRAM</a>
+                <a class="nav-link" href="#megalayer" data-plugin="megalayer"><span class="nav-icon" aria-hidden="true">≋</span>MEGALAYER</a>
             </div>
             <div class="nav-group">
                 <p class="nav-label">Tools</p>
@@ -862,9 +863,16 @@
             }
         });
 
+        NeuroPluginRegistry.register('megalayer', {
+            title: 'MEGALAYER',
+            render: function () {
+                return renderMegaLayerRuntime();
+            }
+        });
+
         // Runtime panels use only data returned by the public Neurosonic API.
         // An unavailable endpoint remains visible as unavailable; it is never replaced by demo content.
-        let runtimeSnapshot = { health: null, genome: null, gram: null };
+        let runtimeSnapshot = { health: null, genome: null, gram: null, megalayer: null };
 
         function escapeRuntimeText(value) {
             const element = document.createElement('span');
@@ -916,6 +924,20 @@
                 Service: gram?.service,
                 Endpoint: gram?.endpoint,
                 Detail: gram?.reason,
+            });
+        }
+
+        function renderMegaLayerRuntime() {
+            const megalayer = runtimeSnapshot.megalayer;
+            const runtime = megalayer?.source?.runtime;
+            return renderFields('Measured execution contract', {
+                Status: megalayer?.available ? 'Available' : 'Unavailable',
+                Service: megalayer?.service,
+                Endpoint: megalayer?.endpoint,
+                'Combination space': runtime?.declared_capacity?.theoretical_state_space,
+                'Space type': runtime ? 'Declared · not an executed workload count' : null,
+                'Execution engine': runtime?.status,
+                Detail: megalayer?.reason,
             });
         }
 
@@ -1180,9 +1202,14 @@
             try {
                 const runtime = await apiGet('/api/ui/runtime');
                 if (!runtime.health || !runtime.genome) throw new Error('Incomplete runtime snapshot');
-                runtimeSnapshot = { health: runtime.health, genome: runtime.genome, gram: runtime.gram };
+                runtimeSnapshot = {
+                    health: runtime.health,
+                    genome: runtime.genome,
+                    gram: runtime.gram,
+                    megalayer: runtime.megalayer,
+                };
             } catch {
-                runtimeSnapshot = { health: null, genome: null, gram: null };
+                runtimeSnapshot = { health: null, genome: null, gram: null, megalayer: null };
             }
             renderSystemStatus(Math.round(performance.now() - started));
 

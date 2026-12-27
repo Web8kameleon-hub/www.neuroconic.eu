@@ -22,7 +22,7 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}
       DEPLOY_REF: ${{ inputs.ref }}
       GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || github.repository_owner }}
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
@@ -31,14 +31,14 @@ jobs:
       - name: Validate deployment configuration
         shell: bash
         run: |
-          DEPLOY_PATH="${DEPLOY_PATH:-/opt/neuroconic}"
-          test -n "$DEPLOY_HOST"
-          test -n "$DEPLOY_USER"
-          test -n "$DEPLOY_SSH_KEY"
-          test -n "$DEPLOY_PATH"
-          test -n "$DEPLOY_REF"
-          test -n "$GHCR_TOKEN"
-          test -n "$GRAM_GITHUB_TOKEN"
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_REF GHCR_TOKEN GRAM_GITHUB_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing $name. See docs/deployment/AUTODEPLOY.md for configuration."
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Configure SSH
         shell: bash
@@ -48,7 +48,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
 
-      - name: Deploy verified revision
+      - name: Deploy selected revision
         shell: bash
         run: |
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \

@@ -151,6 +151,63 @@ class WikipediaWebKnowledgeSource:
         return {"sources": sources, "facts": facts, "error": None}
 
 
+class OpenDataKnowledgeSource:
+    """Knowledge source backed by the local frozen open-data manifest (no network)."""
+
+    provider = "open_data"
+
+    _DATA_PATTERN = re.compile(
+        r"\b(open data|data source|data sources|dataset|datasets|statistics|api|registry|portal|catalogue|catalog)\b"
+    )
+
+    def __init__(self, registry: Any, limit: int = 3):
+        self.registry = registry
+        self.limit = max(1, min(limit, 5))
+
+    def search(self, query: str, language: str = "en") -> Dict[str, Any]:
+        del language
+        clean_query = query.strip()
+        if not clean_query or self.registry is None:
+            return {"sources": [], "facts": [], "error": None}
+
+        matches = self.registry.search(clean_query, limit=self.limit)
+        if not matches:
+            tokens = [
+                w.strip("?!.,;:").lower()
+                for w in clean_query.split()
+                if len(w.strip("?!.,;:")) >= 3
+            ]
+            terms = set(tokens)
+            if len(terms) >= 2 and self._DATA_PATTERN.search(clean_query.lower()):
+                scored: List[tuple[int, Dict[str, Any]]] = []
+                for source in self.registry.all_sources(limit=len(getattr(self.registry, "_sources", []))):
+                    haystack = f"{source.get('name', '')} {source.get('description', '')}".lower()
+                    overlap = sum(1 for term in terms if term in haystack)
+                    if overlap:
+                        scored.append((overlap, source))
+                scored.sort(key=lambda item: -item[0])
+                matches = [source for _, source in scored[: self.limit]]
+
+        sources: List[Dict[str, Any]] = []
+        facts: List[str] = []
+        for source in matches:
+            sources.append(
+                {
+                    "provider": self.provider,
+                    "title": source.get("name", ""),
+                    "url": source.get("url", ""),
+                    "snippet": (
+                        f"{source.get('category', '')} | {source.get('country', '')} | "
+                        f"{source.get('description', '')}"
+                    )[:240],
+                }
+            )
+            facts.append(
+                f"{source.get('name', '')}: {source.get('description', '')} ({source.get('url', '')})"
+            )
+        return {"sources": sources, "facts": facts, "error": None}
+
+
 class LocalDocsKnowledgeSource:
     """Offline sovereign knowledge search over local markdown/text files."""
 
@@ -234,12 +291,17 @@ class ThinkingPipeline:
         knowledge_sources: Optional[List[Any]] = None,
         enable_web_search: bool = False,
         web_timeout: float = 5.0,
+        open_data_registry: Optional[Any] = None,
     ):
         self.memory = memory
         self.llm_bridge = llm_bridge
         self.knowledge_sources: List[Any] = list(knowledge_sources or [])
         if llm_bridge is not None:
             self.knowledge_sources.append(OllamaKnowledgeSource(llm_bridge))
+        if open_data_registry is not None:
+            self.knowledge_sources.append(
+                OpenDataKnowledgeSource(open_data_registry)
+            )
         if enable_web_search:
             self.knowledge_sources.append(
                 WikipediaWebKnowledgeSource(timeout=web_timeout)

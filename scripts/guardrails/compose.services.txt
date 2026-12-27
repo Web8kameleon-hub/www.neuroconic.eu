@@ -1,6 +1,7 @@
 ollama
 ollama-pull
 lightning-spp
+gram
 backend
 backend_b
 web

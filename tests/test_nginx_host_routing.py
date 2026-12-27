@@ -35,6 +35,6 @@ def test_neurosonic_ui_redirect_is_scoped_to_its_own_host():
 
     assert len(blocks) == 2
     https_block = next(block for block in blocks if "listen 443 ssl;" in block)
-    assert "return 302 /ui-composer;" in https_block
-    assert "proxy_pass http://neurosonic_backend_pool/ui-composer;" in https_block
+    assert "return 302 /dna-ui;" in https_block
+    assert "proxy_pass http://neurosonic_backend_pool$request_uri;" in https_block
     assert "server_name _;" not in config

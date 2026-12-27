@@ -54,7 +54,7 @@ class CanonicalGramAdapter:
 
         return {
             "configured": True,
-            "available": payload.get("status") == "ok",
+            "available": payload.get("status") in {"ok", "configured", "healthy", "syncing"},
             "service": payload.get("service", "canonical-gram"),
             "endpoint": self.base_url,
             "source": payload,

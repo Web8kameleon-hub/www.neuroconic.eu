@@ -34,6 +34,46 @@ def test_gram_adapter_reports_missing_configuration_without_fallback() -> None:
     assert "not configured" in status["reason"]
 
 
+def test_gram_adapter_accepts_truthful_runtime_health_states(monkeypatch) -> None:
+    adapter = CanonicalGramAdapter(base_url="http://gram:9710")
+    monkeypatch.setattr(
+        adapter,
+        "_request_json",
+        lambda path, payload=None: {
+            "status": "healthy",
+            "service": "clx-gram-server",
+        },
+    )
+
+    assert adapter.status()["available"] is True
+
+
+def test_gram_adapter_rejects_degraded_runtime_state(monkeypatch) -> None:
+    adapter = CanonicalGramAdapter(base_url="http://gram:9710")
+    monkeypatch.setattr(
+        adapter,
+        "_request_json",
+        lambda path, payload=None: {
+            "status": "degraded",
+            "service": "clx-gram-server",
+        },
+    )
+
+    assert adapter.status()["available"] is False
+
+
+def test_compose_wires_canonical_gram_on_internal_network() -> None:
+    compose = Path("docker-compose.yml").read_text(encoding="utf-8")
+    env_example = Path(".env.example").read_text(encoding="utf-8")
+
+    assert "ghcr.io/web8kameleon-hub/clisonix.com-gram:latest" in compose
+    assert "NEUROSONIC_GRAM_BASE_URL: http://gram:9710" in compose
+    assert "GRAM_GITHUB_OWNER: Web8kameleon-hub" in compose
+    assert "GRAM_GITHUB_LEVEL: ${GRAM_GITHUB_LEVEL:-content}" in compose
+    assert "GRAM_GITHUB_CONTENT_ENABLED=true" in env_example
+    assert "GRAM_GITHUB_TOKEN=" in env_example
+
+
 def test_pwa_starts_in_live_shell_without_cached_html_routes() -> None:
     """Installed PWA opens the live shell and never substitutes cached page HTML."""
     manifest = json.loads(Path("manifest.webmanifest").read_text(encoding="utf-8"))

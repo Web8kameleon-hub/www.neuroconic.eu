@@ -52,12 +52,23 @@ class AuthError(Exception):
 
 
 class NeurosonicAuth:
-    """Menaxhon përdoruesit dhe tokenat JWT, e ruajtur lokalisht si JSON."""
+    """Menaxhon përdoruesit dhe tokenat JWT, e ruajtur lokalisht si JSON.
+
+    Kur ``NEUROSONIC_DEV_SHELL=1`` ose ``LONGO_URL`` është konfiguruar, çdo
+    regjistrim, login i ri dhe entitlement ruhet gjithashtu në Longo + SQLite
+    (shih neurosonic_devshell.py), njësoj si Lightning-SPP 3.14. Pa ato env vars
+    sjellja mbetet JSON i thjeshtë.
+    """
 
     def __init__(self, root_dir: str = "personal_node/auth"):
         self.root_dir = os.path.abspath(root_dir)
         os.makedirs(self.root_dir, exist_ok=True)
         self._users_path = os.path.join(self.root_dir, "users.json")
+        self._dev_store = None
+        if os.environ.get("NEUROSONIC_DEV_SHELL") == "1" or os.environ.get("LONGO_URL"):
+            from neurosonic_devshell import DevStorage
+
+            self._dev_store = DevStorage()
 
     # ------------------------------------------------------------------
     # Ruajtja e përdoruesve
@@ -175,6 +186,8 @@ class NeurosonicAuth:
             "entitlement": None,  # plotësohet nga Stripe pas pagesës
         }
         self._save_users(users)
+        if self._dev_store is not None:
+            self._dev_store.put_user(email, users[email])
 
         token = self._issue_token(user_id, email)
         return {"user_id": user_id, "email": email, "token": token}
@@ -204,3 +217,15 @@ class NeurosonicAuth:
             raise AuthError(f"Përdoruesi {email} nuk ekziston")
         users[email]["entitlement"] = entitlement
         self._save_users(users)
+        if self._dev_store is not None:
+            self._dev_store.put_user(email, users[email])
+
+    def dev_shell_status(self) -> dict[str, Any]:
+        """Statusi i persistencës Longo+SQLite (ekspozohet në /api/health)."""
+        if self._dev_store is None:
+            return {"enabled": False, "backend": "json"}
+        try:
+            stats = self._dev_store.stats()
+        except Exception as exc:  # pragma: no cover - defensive
+            return {"enabled": True, "backend": "sqlite", "error": str(exc)}
+        return {"enabled": True, **stats}

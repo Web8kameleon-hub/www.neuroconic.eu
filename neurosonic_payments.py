@@ -100,6 +100,15 @@ class NeurosonicPayments:
 
         return {"checkout_url": session.url, "session_id": session.id}
 
+    def _record_receipt(self, email: str, event_type: str, payload: dict[str, Any]) -> None:
+        """Ruaj receipt-in e Stripe në mirrën SQLite kur dev shell është aktiv."""
+        store = getattr(self._auth, "_dev_store", None)
+        if store is not None:
+            try:
+                store.record_receipt(email, event_type, payload)
+            except Exception:
+                pass
+
     def handle_webhook(self, payload: bytes, signature_header: str) -> dict[str, Any]:
         """Verifikon nënshkrimin e webhook-ut dhe aktivizon entitlement nëse pagesa u krye."""
         event = None
@@ -140,6 +149,12 @@ class NeurosonicPayments:
                     "currency": session.get("currency"),
                 }
                 self._auth.set_entitlement(email, entitlement)
+                self._record_receipt(email, event["type"], {
+                    "stripe_session_id": session.get("id"),
+                    "amount_total": session.get("amount_total"),
+                    "currency": session.get("currency"),
+                    "tier": "unlimited",
+                })
                 return {"status": "activated", "email": email}
 
             return {"status": "no_email_found"}

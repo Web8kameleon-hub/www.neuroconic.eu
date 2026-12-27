@@ -636,6 +636,7 @@ async def health():
         "llm_service": llm_service,
         "llm_model": llm_bridge.model,
         "api_version": NEUROSONIC_VERSION,
+        "dev_shell": auth.dev_shell_status(),
     }
 
 

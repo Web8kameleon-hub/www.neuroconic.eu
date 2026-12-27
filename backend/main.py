@@ -52,6 +52,7 @@ from neurosonic_lightning_bridge import (
     ProcessingEngine,
 )
 from neurosonic_llm_bridge import OllamaBridge
+from neurosonic_open_data import OpenDataRegistry
 from neurosonic_thinking import ThinkingPipeline
 from neurosonic_ui_designer import PersonalNodeStore, UIDesignEngine
 from src import __version__ as NEUROSONIC_VERSION
@@ -155,6 +156,7 @@ auth = NeurosonicAuth(root_dir=os.path.join(_project_root, "personal_node", "aut
 payments = NeurosonicPayments(auth=auth)
 gram_adapter = CanonicalGramAdapter()
 cloud_bridge = ClisonixAuthBillingBridge()
+open_data_registry = OpenDataRegistry()
 
 print("=" * 60)
 print("  NEUROSONIC BACKEND API GATI!")
@@ -855,7 +857,46 @@ async def ui_runtime():
         "genome": _genome_runtime_payload(),
         "gram": gram_adapter.status(),
         "cloud": cloud_bridge.status(),
+        "open_data": open_data_registry.stats(),
     }
+
+
+@app.get("/api/open-data")
+async def open_data_sources(
+    country: str | None = None,
+    category: str | None = None,
+    q: str | None = None,
+    api_only: bool = False,
+    limit: int = 25,
+    offset: int = 0,
+):
+    """Search the frozen free/open data source manifest (no network calls)."""
+    limit = max(1, min(limit, 100))
+    offset = max(0, offset)
+    if q:
+        rows = open_data_registry.search(q, limit=limit, api_only=api_only)
+    else:
+        rows = open_data_registry.all_sources(
+            country=country,
+            category=category,
+            api_only=api_only,
+            limit=limit,
+            offset=offset,
+        )
+    return {
+        "total": len(rows),
+        "limit": limit,
+        "offset": offset,
+        "sources": rows,
+        "stats": open_data_registry.stats(),
+        "timestamp": time.time(),
+    }
+
+
+@app.get("/api/open-data/stats")
+async def open_data_stats():
+    """Statistics for the free/open data source manifest."""
+    return {"timestamp": time.time(), **open_data_registry.stats()}
 
 
 @app.get("/api/cloud/bridge")
@@ -1600,6 +1641,117 @@ def _shell_registry_context(prompt: str) -> list[dict[str, str]]:
     return matches[:5]
 
 
+def _shell_open_data_context(prompt: str) -> list[dict[str, Any]]:
+    """Select free/open data sources from the frozen registry for the shell."""
+    tokens = set(re.findall(r"[\w-]+", prompt.casefold()))
+    data_cues = {
+        "data",
+        "datasets",
+        "dataset",
+        "sources",
+        "source",
+        "api",
+        "apis",
+        "statistics",
+        "stats",
+        "registry",
+        "portal",
+        "open-data",
+        "open",
+        "dataset",
+        "burim",
+        "burime",
+        "te",
+        "dhena",
+        "statistika",
+        "regjistri",
+    }
+    if not tokens.intersection(data_cues):
+        return []
+    query = " ".join(sorted(t for t in tokens if len(t) >= 3 and t not in data_cues))
+    if not query:
+        return []
+    matches = open_data_registry.search(query, limit=5)
+    return [
+        {
+            "name": source.get("name"),
+            "url": source.get("url"),
+            "category": source.get("category"),
+            "country": source.get("country"),
+            "description": source.get("description"),
+            "api_available": source.get("api_available", False),
+        }
+        for source in matches
+    ]
+
+
+def _shell_open_data_battalion(prompt: str) -> dict[str, Any]:
+    """Dispatch a real, local, evidence-backed open-data search for the shell.
+
+    The shape mirrors the OS-CLX operational hierarchy (user -> Brigade ->
+    Battalion -> Toga): the source registry is a *Brigade*, the queryable
+    manifest search is a *Battalion*, and each matched source with its name,
+    URL, category and country is a *Toga*. No simulated results are produced:
+    when the registry has no match, the response says so explicitly.
+    """
+    tokens = set(re.findall(r"[\w-]+", prompt.casefold()))
+    data_cues = {
+        "data",
+        "datasets",
+        "dataset",
+        "sources",
+        "source",
+        "api",
+        "apis",
+        "statistics",
+        "stats",
+        "registry",
+        "portal",
+        "open-data",
+        "open",
+        "burim",
+        "burime",
+        "dhena",
+        "statistika",
+        "regjistri",
+    }
+    if not tokens.intersection(data_cues):
+        return {"engaged": False, "brigades": []}
+    query = " ".join(sorted(t for t in tokens if len(t) >= 3 and t not in data_cues))
+    if not query:
+        return {"engaged": False, "brigades": []}
+    matches = open_data_registry.search(query, limit=5)
+    togas = [
+        {
+            "id": f"toga-{index}",
+            "label": source.get("name", ""),
+            "url": source.get("url", ""),
+            "country": source.get("country", ""),
+            "category": source.get("category", ""),
+            "api_available": source.get("api_available", False),
+            "evidence": "open_data_manifest",
+        }
+        for index, source in enumerate(matches, start=1)
+    ]
+    return {
+        "engaged": True,
+        "query": query,
+        "brigades": [
+            {
+                "name": "OpenDataRegistryBrigade",
+                "source": "backend/data/open_data_sources.json",
+                "battalions": [
+                    {
+                        "name": "manifest_search_battalion",
+                        "togas": togas,
+                    }
+                ],
+                "matched": len(togas),
+            }
+        ],
+    }
+
+
 @app.post("/api/shell/think")
 async def shell_think(req: ShellThinkRequest):
     started_at = time.time()
@@ -1612,8 +1764,21 @@ async def shell_think(req: ShellThinkRequest):
         duration = (time.perf_counter() - started) * 1000 if entered else 0
         steps.append(_trace_step(name, f"pipeline.{name}", entered, status, duration, input_hash, output_hash, details))
 
-    def reply(status, *, text="", error=None, engine=None, generation=None, intent=None,
-              bridge_result=None, model_result=None, context=None, echo=False):
+    def reply(
+        status,
+        *,
+        text="",
+        error=None,
+        engine=None,
+        generation=None,
+        intent=None,
+        bridge_result=None,
+        model_result=None,
+        context=None,
+        data_context=None,
+        data_battalion=None,
+        echo=False,
+    ):
         timestamp = time.time()
         elapsed = (time.perf_counter() - counter) * 1000
         success = error is None
@@ -1643,11 +1808,19 @@ async def shell_think(req: ShellThinkRequest):
                 "reasoning_validated": success and generation == "model",
             },
             "trace": {
-                "trace_id": trace_id, "engine": engine, "started_at": started_at, "finished_at": timestamp,
-                "elapsed_ms": elapsed, "input_hash": input_hash, "output_hash": digest,
-                "echo_detected": echo, "pipeline": steps,
+                "trace_id": trace_id,
+                "engine": engine,
+                "started_at": started_at,
+                "finished_at": timestamp,
+                "elapsed_ms": elapsed,
+                "input_hash": input_hash,
+                "output_hash": digest,
+                "echo_detected": echo,
+                "pipeline": steps,
             },
-            "sources": ["/api/genome"] if context else [],
+            "sources": (["/api/genome"] if context else [])
+            + (["/api/open-data"] if data_context else []),
+            "open_data_battalion": data_battalion,
         }
         if error is not None:
             result["error"] = error
@@ -1697,8 +1870,18 @@ async def shell_think(req: ShellThinkRequest):
 
     started = time.perf_counter()
     context = _shell_registry_context(prompt)
-    record("knowledge", started, status="ok" if context else "no_matches",
-           details={"registry_packages": len(context)})
+    data_context = _shell_open_data_context(prompt)
+    data_battalion = _shell_open_data_battalion(prompt)
+    record(
+        "knowledge",
+        started,
+        status="ok" if context or data_context else "no_matches",
+        details={
+            "registry_packages": len(context),
+            "open_data_sources": len(data_context),
+            "open_data_battalions": len(data_battalion.get("brigades", [])),
+        },
+    )
 
     started = time.perf_counter()
     bridge_result = await run_in_threadpool(bridge.process, prompt, selected, True)
@@ -1714,6 +1897,11 @@ async def shell_think(req: ShellThinkRequest):
         system += " The latest request is likely Albanian. Handle unaccented Albanian spellings and answer in Albanian unless instructed otherwise."
     if context:
         system += " Matching records from the public Neurosonic Genome registry: " + json.dumps(context, ensure_ascii=False)
+    if data_context:
+        system += (
+            " Matching free/open data sources from the Neurosonic Open Data registry: "
+            + json.dumps(data_context, ensure_ascii=False)
+        )
 
     started = time.perf_counter()
     generation_params = _generation_params_for_engine(selected)
@@ -1736,9 +1924,20 @@ async def shell_think(req: ShellThinkRequest):
     record("validator", started, status="failed" if error else "ok",
            details={"checks": ["non_empty_output", "anti_echo"]})
 
-    return reply("degraded" if echo else "failed" if error else bridge_result.status,
-                 text=output, error=error, engine=selected.value, generation="model", intent=intent,
-                 bridge_result=bridge_result, model_result=model_result, context=context, echo=echo)
+    return reply(
+        "degraded" if echo else "failed" if error else bridge_result.status,
+        text=output,
+        error=error,
+        engine=selected.value,
+        generation="model",
+        intent=intent,
+        bridge_result=bridge_result,
+        model_result=model_result,
+        context=context,
+        data_context=data_context,
+        data_battalion=data_battalion,
+        echo=echo,
+    )
 
 
 # ========================================================================

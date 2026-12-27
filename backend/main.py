@@ -11,10 +11,11 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import unicodedata
 import uuid
-from collections import Counter
+from collections import Counter, deque
 from urllib.error import URLError
 from urllib.parse import urlparse
 from urllib.request import Request as URLRequest, urlopen
@@ -22,8 +23,8 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 # Shto parent directory per import - absolute path
@@ -53,11 +54,12 @@ from neurosonic_lightning_bridge import (
 from neurosonic_llm_bridge import OllamaBridge
 from neurosonic_thinking import ThinkingPipeline
 from neurosonic_ui_designer import PersonalNodeStore, UIDesignEngine
+from src import __version__ as NEUROSONIC_VERSION
 
 app = FastAPI(
     title="Neurosonic Trinity+ASI API",
     description="Backend API per Neurosonic - DNA, Genome, Compatibility, Evolution, Lightning SPP",
-    version="1.0.42",
+    version=NEUROSONIC_VERSION,
 )
 
 _cors_origins = [
@@ -72,6 +74,69 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class SlidingWindowRateLimiter:
+    def __init__(self, limit: int, window_seconds: int) -> None:
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self._requests: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def acquire(self, key: str, now: float | None = None) -> tuple[bool, int]:
+        timestamp = time.monotonic() if now is None else now
+        cutoff = timestamp - self.window_seconds
+        with self._lock:
+            recent = self._requests.setdefault(key, deque())
+            while recent and recent[0] <= cutoff:
+                recent.popleft()
+            if len(recent) >= self.limit:
+                retry_after = max(
+                    1, int(recent[0] + self.window_seconds - timestamp) + 1
+                )
+                return False, retry_after
+            recent.append(timestamp)
+
+            if len(self._requests) > self.limit * 10:
+                stale = [
+                    client
+                    for client, timestamps in self._requests.items()
+                    if not timestamps or timestamps[-1] <= cutoff
+                ]
+                for client in stale:
+                    del self._requests[client]
+            return True, 0
+
+
+_CHAT_RATE_LIMIT = max(1, int(os.environ.get("NEUROSONIC_CHAT_RATE_LIMIT", "30")))
+_CHAT_RATE_WINDOW_SECONDS = max(
+    1, int(os.environ.get("NEUROSONIC_CHAT_RATE_WINDOW_SECONDS", "60"))
+)
+chat_rate_limiter = SlidingWindowRateLimiter(
+    _CHAT_RATE_LIMIT, _CHAT_RATE_WINDOW_SECONDS
+)
+
+
+def _request_rate_key(request: Request) -> str:
+    return (
+        request.headers.get("cf-connecting-ip")
+        or request.headers.get("x-real-ip")
+        or (request.client.host if request.client else "unknown")
+    )
+
+
+@app.middleware("http")
+async def limit_chat_requests(request: Request, call_next):
+    if request.method == "POST" and request.url.path == "/api/shell/think":
+        allowed, retry_after = chat_rate_limiter.acquire(_request_rate_key(request))
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many chat requests. Please retry later."},
+                headers={"Retry-After": str(retry_after)},
+            )
+    return await call_next(request)
+
 
 # Inicializo modulet Neurosonic
 dna = NeurosonicDNA()
@@ -159,14 +224,30 @@ class LoginRequest(BaseModel):
 
 class ShellHistoryMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(max_length=4000)
+    content: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        content = value.strip()
+        if not content:
+            raise ValueError("History content cannot be empty")
+        return content
 
 
 class ShellThinkRequest(BaseModel):
-    prompt: str
+    prompt: str = Field(min_length=1, max_length=12000)
     engine: ProcessingEngine | None = None
     task_type: str = "auto"
     history: list[ShellHistoryMessage] = Field(default_factory=list, max_length=6)
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, value: str) -> str:
+        prompt = value.strip()
+        if not prompt:
+            raise ValueError("Prompt cannot be empty")
+        return prompt
 
 
 class SeltenDatenRequest(BaseModel):
@@ -445,7 +526,7 @@ def _generation_params_for_engine(engine: ProcessingEngine) -> dict[str, Any]:
 async def root():
     return {
         "name": "Neurosonic Trinity+ASI",
-        "version": "1.0.42",
+        "version": NEUROSONIC_VERSION,
         "status": "online",
         "modules": [
             "dna",
@@ -534,7 +615,7 @@ async def health():
         "lightning_service": lightning_service,
         "llm_service": llm_service,
         "llm_model": llm_bridge.model,
-        "api_version": "1.0.42",
+        "api_version": NEUROSONIC_VERSION,
     }
 
 
@@ -1462,6 +1543,17 @@ def _shell_product_reply(prompt: str) -> tuple[str, str, str] | None:
         return "greeting", "de", f"{greeting}! Ich bin Neurosonic AI. Wie kann ich dir helfen?"
     for language, questions in _SHELL_PRODUCT_QUESTIONS.items():
         if re.fullmatch(questions, plain):
+            return "product_help", language, _SHELL_PRODUCT_OVERVIEW[language]
+
+    if re.search(r"\b(?:festival|konzert|concert|airline)\b", plain):
+        return None
+    direct_product_questions = {
+        "de": r"(?:was ist|was macht|wie hilft|wie kann(?:st)? du).*neurosonic",
+        "sq": r"(?:cfare eshte|cfare ben|si mund te me ndihmosh|kush je).*neurosonic",
+        "en": r"(?:what is|what does|how can|who are you).*neurosonic",
+    }
+    for language, pattern in direct_product_questions.items():
+        if re.search(pattern, plain):
             return "product_help", language, _SHELL_PRODUCT_OVERVIEW[language]
     return None
 

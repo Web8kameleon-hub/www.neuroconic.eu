@@ -25,8 +25,7 @@ jobs:
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}
       DEPLOY_REF: ${{ inputs.ref }}
       GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || github.repository_owner }}
-      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
-      GRAM_GITHUB_TOKEN: ${{ secrets.GRAM_GITHUB_TOKEN }}
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.RELEASE_PAT }}
     steps:
       - name: Validate deployment configuration
         shell: bash
@@ -53,14 +52,13 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \
             bash -s -- "$DEPLOY_PATH" "$DEPLOY_REF" \
-              "$GHCR_USERNAME" "$GHCR_TOKEN" "$GRAM_GITHUB_TOKEN" <<'EOS'
+              "$GHCR_USERNAME" "$GHCR_TOKEN" <<'EOS'
           set -Eeuo pipefail
           umask 077
           DEPLOY_PATH="$1"
           DEPLOY_REF="$2"
           GHCR_USERNAME="$3"
           GHCR_TOKEN="$4"
-          GRAM_GITHUB_TOKEN="$5"
 
           cd "$DEPLOY_PATH"
           git fetch --prune origin
@@ -80,7 +78,7 @@ jobs:
               printf '%s=%s\n' "$key" "$value" >> .env
             fi
           }
-          sync_env_var "GRAM_GITHUB_TOKEN" "$GRAM_GITHUB_TOKEN"
+          sync_env_var "NEUROSONIC_GRAM_BASE_URL" "http://gram:9710"
 
           DOCKER_CONFIG="$(mktemp -d)"
           export DOCKER_CONFIG

@@ -10,11 +10,13 @@ curl --fail https://neurosonic.eu/api/health
 curl --fail https://neurosonic.eu/api/shell/health
 ```
 
-Deploy-i është i shëndetshëm vetëm kur shërbimet e deklaruara në
+Deploy-i bazë është i shëndetshëm kur shërbimet default të deklaruara në
 `scripts/guardrails/compose.services.txt` janë të nisura, healthcheck-et e tyre
 janë `healthy`, dhe `/api/ui/runtime` raporton komponentët me gjendjen e tyre
-të vërtetë. `available: true` nuk është pretendim faktesh; për GRAM dhe
-MEGALAYER do të lexohet nga health/status i shërbimit.
+të vërtetë. MEGALAYER është profil opsional dhe nuk bllokon deploy-in e GRAM;
+aktivizohet me `docker compose --profile megalayer up -d megalayer`.
+`available: true` nuk është pretendim faktesh; për GRAM dhe MEGALAYER do të
+lexohet nga health/status i shërbimit.
 
 ```bash
 docker compose logs -f --tail=200

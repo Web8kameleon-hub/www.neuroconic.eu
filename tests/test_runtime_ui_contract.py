@@ -136,6 +136,7 @@ def test_canonical_gram_build_reads_only_canonical_source() -> None:
     assert "/packages/gram/" in script
     assert "/packages/gram/**" in script
     assert "packages/gram/Dockerfile" in script
+    assert 'chmod -R a+rX "$source_dir"' in script
     assert "neurosonic-gram:canonical" in script
 
 

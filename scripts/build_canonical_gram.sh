@@ -25,6 +25,10 @@ printf '/packages/__init__.py\n/packages/gram/\n/packages/gram/**\n' |
   git -C "$source_dir" -c "http.extraHeader=Authorization: Basic $auth_header" \
     sparse-checkout set --no-cone --stdin
 
+# Deployment uses umask 077. Docker preserves copied modes, while the image
+# runs as UID 1001, so make the checked-out source readable before building.
+chmod -R a+rX "$source_dir"
+
 docker build --pull \
   --file "$source_dir/packages/gram/Dockerfile" \
   --tag "$GRAM_IMAGE" \

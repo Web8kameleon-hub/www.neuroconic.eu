@@ -75,7 +75,8 @@ def test_compose_wires_canonical_gram_on_internal_network() -> None:
     compose = Path("docker-compose.yml").read_text(encoding="utf-8")
     env_example = Path(".env.example").read_text(encoding="utf-8")
 
-    assert "ghcr.io/web8kameleon-hub/clisonix.com-gram:latest" in compose
+    assert "neurosonic-gram:canonical" in compose
+    assert "pull_policy: never" in compose
     assert "NEUROSONIC_GRAM_BASE_URL: ${NEUROSONIC_GRAM_BASE_URL:-http://gram:9710}" in compose
     assert "NEUROSONIC_GRAM_BASE_URL=http://gram:9710" in env_example
     assert "GRAM_GITHUB_OWNER: Web8kameleon-hub" in compose
@@ -103,13 +104,12 @@ def test_deploy_workflows_authenticate_private_runtime_images() -> None:
     ]
 
     for workflow in workflows:
-        assert "GHCR_TOKEN" in workflow
+        assert "CANONICAL_REPO_TOKEN" in workflow
         assert "secrets.RELEASE_PAT" in workflow
         assert "GRAM_GITHUB_TOKEN" not in workflow
         assert "NEUROSONIC_GRAM_BASE_URL" in workflow
-        assert 'docker login ghcr.io' in workflow
-        assert 'DOCKER_CONFIG="$(mktemp -d)"' in workflow
-        assert 'trap cleanup_registry_auth EXIT' in workflow
+        assert "scripts/build_canonical_gram.sh" in workflow
+        assert 'docker login ghcr.io' not in workflow
 
 
 def test_autodeploy_fails_when_deployment_secrets_are_incomplete() -> None:
@@ -126,6 +126,17 @@ def test_rollout_requires_canonical_gram_health() -> None:
 
     assert 'wait_component_ready "GRAM"' in script
     assert "/api/gram/health" in script
+
+
+def test_canonical_gram_build_reads_only_canonical_source() -> None:
+    script = Path("scripts/build_canonical_gram.sh").read_text(encoding="utf-8")
+
+    assert "Web8kameleon-hub/clisonix.com.git" in script
+    assert "/packages/__init__.py" in script
+    assert "/packages/gram/" in script
+    assert "/packages/gram/**" in script
+    assert "packages/gram/Dockerfile" in script
+    assert "neurosonic-gram:canonical" in script
 
 
 def test_popup_backend_loads_runtime_environment() -> None:

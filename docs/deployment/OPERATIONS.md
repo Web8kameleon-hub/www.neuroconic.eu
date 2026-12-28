@@ -46,11 +46,12 @@ docker compose exec backend python -c \
 
 ## GRAM ose MEGALAYER janë unavailable
 
-Imazhet kanonike janë private në GHCR. Deployment workflow kërkon sekretet
-`GHCR_USERNAME` (opsional; default Web8kameleon-hub) dhe `GHCR_TOKEN` me
-vetëm `read:packages`; `RELEASE_PAT` i llogarisë personale
-`Web8kameleon-hub` përdoret si fallback kur ai ka këtë scope. Workflow krijon
-një `DOCKER_CONFIG` të përkohshëm dhe e fshin pas deploy-it.
+GRAM ndërtohet gjatë deploy-it direkt nga source kanonik
+`Web8kameleon-hub/clisonix.com`, vetëm `packages/gram` dhe
+`packages/__init__.py`. `RELEASE_PAT` duhet të ketë akses leximi te kjo repo
+private; ai nuk kërkon `read:packages` dhe nuk kopjon source-in e GRAM në
+Neurosonic. Imazhi lokal `neurosonic-gram:canonical` përdor `pull_policy:
+never`, kështu që deploy-i nuk varet nga GHCR për GRAM.
 
 Backend-it i jepet `NEUROSONIC_GRAM_BASE_URL=http://gram:9710` përmes
 Compose. Deployment workflow e sinkronizon këtë vlerë edhe në `.env` dhe nuk
@@ -66,6 +67,9 @@ GRAM baza funksionon pa `GRAM_GITHUB_TOKEN`: default-i lexon vetëm metadata
 publike. Për sinkronizimin opsional të repo-ve private, vendos
 `GRAM_GITHUB_TOKEN` si fine-grained token i llogarisë personale
 `Web8kameleon-hub` me vetëm `Contents: read` dhe `Metadata: read`.
+
+MEGALAYER mbetet profil opsional dhe kërkon autentikim GHCR vetëm kur aktivizohet
+me `docker compose --profile megalayer up -d megalayer`.
 
 ```bash
 docker compose ps gram megalayer

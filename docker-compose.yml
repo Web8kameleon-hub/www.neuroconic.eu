@@ -87,7 +87,8 @@ services:
       - no-new-privileges:true
 
   gram:
-    image: ${GRAM_IMAGE:-ghcr.io/web8kameleon-hub/clisonix.com-gram:latest}
+    image: ${GRAM_IMAGE:-neurosonic-gram:canonical}
+    pull_policy: never
     restart: unless-stopped
     env_file:
       - path: .env

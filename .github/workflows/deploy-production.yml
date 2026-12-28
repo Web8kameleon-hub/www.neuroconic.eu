@@ -57,14 +57,13 @@ jobs:
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}
       DEPLOY_REF: ${{ needs.resolve.outputs.sha }}
-      GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || github.repository_owner }}
-      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.RELEASE_PAT }}
+      CANONICAL_REPO_TOKEN: ${{ secrets.RELEASE_PAT }}
     steps:
       - name: Validate deployment configuration
         shell: bash
         run: |
           missing=0
-          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_REF GHCR_TOKEN; do
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_REF CANONICAL_REPO_TOKEN; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing $name. See docs/deployment/AUTODEPLOY.md for configuration."
               missing=1
@@ -85,13 +84,12 @@ jobs:
         run: |
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \
             bash -s -- "$DEPLOY_PATH" "$DEPLOY_REF" \
-              "$GHCR_USERNAME" "$GHCR_TOKEN" <<'EOS'
+              "$CANONICAL_REPO_TOKEN" <<'EOS'
           set -Eeuo pipefail
           umask 077
           DEPLOY_PATH="$1"
           DEPLOY_REF="$2"
-          GHCR_USERNAME="$3"
-          GHCR_TOKEN="$4"
+          CANONICAL_REPO_TOKEN="$3"
 
           cd "$DEPLOY_PATH"
           git fetch --prune origin
@@ -113,16 +111,11 @@ jobs:
             fi
           }
           sync_env_var "NEUROSONIC_GRAM_BASE_URL" "http://gram:9710"
+          sync_env_var "GRAM_IMAGE" "neurosonic-gram:canonical"
 
-          DOCKER_CONFIG="$(mktemp -d)"
-          export DOCKER_CONFIG
-          cleanup_registry_auth() {
-            rm -rf "$DOCKER_CONFIG"
-          }
-          trap cleanup_registry_auth EXIT
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
-            --username "$GHCR_USERNAME" --password-stdin
-
+          chmod +x ./scripts/build_canonical_gram.sh
+          CANONICAL_REPO_TOKEN="$CANONICAL_REPO_TOKEN" \
+            ./scripts/build_canonical_gram.sh neurosonic-gram:canonical
           chmod +x ./scripts/rolling_update_backends.sh
           ./scripts/rolling_update_backends.sh
           docker compose exec -T backend python -c \

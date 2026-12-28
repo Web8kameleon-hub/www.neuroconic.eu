@@ -146,11 +146,6 @@ def bump_version_files(old: str, new: str) -> List[str]:
          [(f'"version": "{old}"', f'"version": "{new}"')]),
         (ROOT / "packages" / "crates" / "neurosonic-shell" / "Cargo.toml",
          [(f'version = "{old}"', f'version = "{new}"')]),
-        (ROOT / "backend" / "main.py", [
-            (f'version="{old}"', f'version="{new}"'),
-            (f'"version": "{old}"', f'"version": "{new}"'),
-            (f'"api_version": "{old}"', f'"api_version": "{new}"'),
-        ]),
     ]
 
     # Cargo.lock pins the crate's own version alongside its dependency graph;

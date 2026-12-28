@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from scripts.release import auto_release
+
 
 def test_production_requires_full_ci_for_the_deployed_commit():
     workflows = Path(".github/workflows")
@@ -23,3 +25,32 @@ def test_production_requires_full_ci_for_the_deployed_commit():
         assert f'git checkout --detach "${variable}"' in deploy
         assert "git reset --hard" not in deploy
         assert "inputs.ref" not in deploy
+
+
+def test_release_bump_uses_single_source_backend_version(tmp_path, monkeypatch):
+    files = {
+        "__init__.py": '__version__ = "1.2.3"\n',
+        "src/__init__.py": '__version__ = "1.2.3"\n',
+        "pyproject.toml": 'version = "1.2.3"\n',
+        "packages/npm/neurosonic-shell/package.json": '{"version": "1.2.3"}\n',
+        "packages/crates/neurosonic-shell/Cargo.toml": 'version = "1.2.3"\n',
+        "backend/main.py": (
+            "from src import __version__ as NEUROSONIC_VERSION\n"
+            "version=NEUROSONIC_VERSION\n"
+        ),
+    }
+    for relative_path, content in files.items():
+        path = tmp_path / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    monkeypatch.setattr(auto_release, "ROOT", tmp_path)
+    touched = auto_release.bump_version_files("1.2.3", "1.2.4")
+
+    assert "backend/main.py" not in touched
+    assert (tmp_path / "backend/main.py").read_text(encoding="utf-8") == files[
+        "backend/main.py"
+    ]
+    for relative_path in files:
+        if relative_path != "backend/main.py":
+            assert "1.2.4" in (tmp_path / relative_path).read_text(encoding="utf-8")

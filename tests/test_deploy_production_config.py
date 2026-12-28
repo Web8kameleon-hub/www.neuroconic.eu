@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import textwrap
 import unittest
@@ -11,7 +12,7 @@ REQUIRED = (
     "DEPLOY_USER",
     "DEPLOY_SSH_KEY",
     "DEPLOY_REF",
-    "GHCR_TOKEN",
+    "CANONICAL_REPO_TOKEN",
 )
 
 
@@ -24,8 +25,18 @@ class DeployProductionConfigTests(unittest.TestCase):
         env = os.environ.copy()
         env.update({name: "configured" for name in REQUIRED})
         env.update(overrides)
+        assignments = "\n".join(
+            f"{name}={shlex.quote(env.get(name, ''))}" for name in REQUIRED
+        )
         return subprocess.run(
-            ["bash", "-e", "-o", "pipefail", "-c", textwrap.dedent(script)],
+            [
+                "bash",
+                "-e",
+                "-o",
+                "pipefail",
+                "-c",
+                f"{assignments}\n{textwrap.dedent(script)}",
+            ],
             env=env,
             capture_output=True,
             text=True,
@@ -37,9 +48,9 @@ class DeployProductionConfigTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_missing_values_are_reported_without_disclosing_values(self):
-        result = self.run_validation({"GHCR_TOKEN": "", "DEPLOY_HOST": ""})
+        result = self.run_validation({"CANONICAL_REPO_TOKEN": "", "DEPLOY_HOST": ""})
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Missing GHCR_TOKEN.", result.stdout)
+        self.assertIn("Missing CANONICAL_REPO_TOKEN.", result.stdout)
         self.assertIn("Missing DEPLOY_HOST.", result.stdout)
         self.assertNotIn("configured", result.stdout + result.stderr)
 

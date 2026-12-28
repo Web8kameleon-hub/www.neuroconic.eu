@@ -17,14 +17,18 @@ environment, so environment-only secrets are not available to them.
 - `DEPLOY_HOST`: hostname or IP address of the server.
 - `DEPLOY_USER`: non-root SSH user permitted to manage the deployment checkout.
 - `DEPLOY_SSH_KEY`: private SSH key for that user.
-- `GHCR_TOKEN`: token with `read:packages` access to the private GRAM and
-  MEGALAYER images.
-  `RELEASE_PAT` is accepted as a fallback with equivalent permissions.
+- `RELEASE_PAT`: personal-account token with read access to the private
+  `Web8kameleon-hub/clisonix.com` repository. Deploy builds only the canonical
+  `packages/gram` source into the local `neurosonic-gram:canonical` image, so
+  GRAM does not require `read:packages`.
 
-Configure GRAM_GITHUB_TOKEN on the host for runtime sync if needed.
+Configure `GRAM_GITHUB_TOKEN` on the host only when private-repository runtime
+sync is required. Base GRAM health and graph processing do not require it.
+MEGALAYER remains an optional Compose profile and is not a default deployment
+dependency.
 
-Optional repository secrets: `DEPLOY_PATH`, the absolute checkout path (defaults
-to `/opt/neuroconic`), and `GHCR_USERNAME` (defaults to the repository owner).
+Optional repository secret: `DEPLOY_PATH`, the absolute checkout path (defaults
+to `/opt/neuroconic`).
 After adding missing secrets, start a new manual production deployment with the
 intended ref.
 

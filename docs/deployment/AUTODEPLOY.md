@@ -1,13 +1,12 @@
 # Production Autodeploy
 
-The workflow [deploy-production.yml](../../.github/workflows/deploy-production.yml)
-is manually dispatched with a commit SHA or tag. It does not check CI status;
-verify CI for the selected revision before deploying.
-
-For direct Hetzner autodeploy on every push to `main`, use
-[autodeploy.yml](../../.github/workflows/autodeploy.yml). This workflow runs CI
-guards first, then connects over SSH and executes
-`scripts/rolling_update_backends.sh` on the target host.
+Both workflows call [the full CI suite](../../.github/workflows/ci.yml)
+before SSH. Only a successful run for the pinned commit permits deployment.
+AutoDeploy uses the main push SHA and stops if origin/main has advanced.
+For manual deployment, run Deploy Production from main with a full commit
+SHA or exact tag name. The resolved commit must be in main history.
+Both workflows serialize through production-deploy and verify detached HEAD
+before starting the rolling update.
 
 ## Required configuration
 
@@ -20,16 +19,16 @@ environment, so environment-only secrets are not available to them.
 - `DEPLOY_SSH_KEY`: private SSH key for that user.
 - `GHCR_TOKEN`: token with `read:packages` access to the private GRAM and
   MEGALAYER images.
-- `GRAM_GITHUB_TOKEN`: fine-grained token with `Contents: read` and
-  `Metadata: read` access to the private repositories GRAM synchronizes.
+  `RELEASE_PAT` is accepted as a fallback with equivalent permissions.
+
+Configure GRAM_GITHUB_TOKEN on the host for runtime sync if needed.
 
 Optional repository secrets: `DEPLOY_PATH`, the absolute checkout path (defaults
 to `/opt/neuroconic`), and `GHCR_USERNAME` (defaults to the repository owner).
 After adding missing secrets, start a new manual production deployment with the
 intended ref.
 
-The manual workflow fails when a required credential is missing; the automatic
-workflow skips deployment with a warning.
+Both workflows fail on missing required credentials.
 
 Optional runtime secrets synced by the automatic workflow into server `.env`:
 
@@ -41,11 +40,3 @@ Optional runtime secrets synced by the automatic workflow into server `.env`:
 The host must already have Git, Docker Engine, Docker Compose, and the project
 checkout. The workflow verifies `/api/health` inside the backend container after
 Compose completes.
-
-## Safety properties
-
-- The automatic workflow requires its CI gate to succeed before deployment.
-- The manual workflow checks out the supplied ref in detached mode; its operator
-  is responsible for selecting a CI-verified revision.
-- Manual deployments are serialized with the `production-deploy` concurrency group.
-- SSH host keys are collected before the connection.

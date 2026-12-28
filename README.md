@@ -196,6 +196,8 @@ docker compose build --pull
 docker compose up -d
 ```
 
+Production requires full CI for the pinned commit. See the [deployment guide](docs/deployment/AUTODEPLOY.md).
+
 Read the [hosting guide](docs/deployment/HOSTING.md),
 [operations runbook](docs/deployment/OPERATIONS.md),
 [hosting security guide](docs/deployment/SECURITY.md), and

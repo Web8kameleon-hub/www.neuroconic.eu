@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+- Gate both production workflows on full CI for the exact deployed SHA and keep GRAM sync credentials on the host.
+
 ## v1.0.42 - 2026-12-21
 
 Automated patch release cut by `scripts/release/auto_release.py` from

@@ -22,7 +22,8 @@ git -c "http.extraHeader=Authorization: Basic $auth_header" \
   clone --depth 1 --filter=blob:none --sparse --branch "$CANONICAL_REF" \
   "$CANONICAL_REPO" "$source_dir"
 printf '/packages/__init__.py\n/packages/gram/\n/packages/gram/**\n' |
-  git -C "$source_dir" sparse-checkout set --no-cone --stdin
+  git -C "$source_dir" -c "http.extraHeader=Authorization: Basic $auth_header" \
+    sparse-checkout set --no-cone --stdin
 
 docker build --pull \
   --file "$source_dir/packages/gram/Dockerfile" \

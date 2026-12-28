@@ -24,6 +24,27 @@ Write-Host ""
 # Shko ne projekt
 Set-Location $ProjectRoot
 
+# Mban konfigurimin lokal identik me Compose pa e printuar përmbajtjen e .env.
+$EnvFile = Join-Path $ProjectRoot ".env"
+if (Test-Path $EnvFile) {
+    foreach ($Line in Get-Content $EnvFile) {
+        $Trimmed = $Line.Trim()
+        if (-not $Trimmed -or $Trimmed.StartsWith("#")) {
+            continue
+        }
+        $Separator = $Trimmed.IndexOf("=")
+        if ($Separator -le 0) {
+            continue
+        }
+        $Name = $Trimmed.Substring(0, $Separator).Trim()
+        $Value = $Trimmed.Substring($Separator + 1).Trim().Trim('"').Trim("'")
+        if ($Name -match "^[A-Za-z_][A-Za-z0-9_]*$" -and
+            [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($Name, "Process"))) {
+            [Environment]::SetEnvironmentVariable($Name, $Value, "Process")
+        }
+    }
+}
+
 # Kontrollo nese fastapi eshte i instaluar
 $fastapiCheck = & $PythonExe -c "import fastapi" 2>&1
 if ($LASTEXITCODE -ne 0) {
@@ -44,4 +65,3 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host "Shtypni ENTER per te mbyllur..." -ForegroundColor Yellow
     Read-Host
 }
-

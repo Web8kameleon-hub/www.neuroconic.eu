@@ -46,12 +46,24 @@ docker compose exec backend python -c \
 
 Imazhet kanonike janë private në GHCR. Deployment workflow kërkon sekretet
 `GHCR_USERNAME` (opsional; default Web8kameleon-hub) dhe `GHCR_TOKEN` me
-vetëm `read:packages`. Workflow krijon një `DOCKER_CONFIG` të përkohshëm dhe e
-fshin pas deploy-it.
+vetëm `read:packages`; `RELEASE_PAT` i llogarisë personale
+`Web8kameleon-hub` përdoret si fallback kur ai ka këtë scope. Workflow krijon
+një `DOCKER_CONFIG` të përkohshëm dhe e fshin pas deploy-it.
 
-Për sinkronizimin e repo-ve private, configure `GRAM_GITHUB_TOKEN` si një
-fine-grained token me vetëm `Contents: read` dhe `Metadata: read`, të kufizuar
-te owner `Web8kameleon-hub`.
+Backend-it i jepet `NEUROSONIC_GRAM_BASE_URL=http://gram:9710` përmes
+Compose. Deployment workflow e sinkronizon këtë vlerë edhe në `.env` dhe nuk
+raporton deploy të suksesshëm kur mungojnë sekretet e kërkuara. Rollout-i
+kontrollon `/api/gram/health` dhe dështon nëse GRAM nuk është i konfiguruar
+ose i disponueshëm.
+
+Për nisje lokale me `start_neurosonic.ps1`, `scripts/popup_backend.ps1`
+lexon `.env` pa e printuar përmbajtjen. Nëse GRAM nuk është në rrjetin Compose,
+ndrysho `NEUROSONIC_GRAM_BASE_URL` me URL-në e vërtetë të këtij shërbimi.
+
+GRAM baza funksionon pa `GRAM_GITHUB_TOKEN`: default-i lexon vetëm metadata
+publike. Për sinkronizimin opsional të repo-ve private, vendos
+`GRAM_GITHUB_TOKEN` si fine-grained token i llogarisë personale
+`Web8kameleon-hub` me vetëm `Contents: read` dhe `Metadata: read`.
 
 ```bash
 docker compose ps gram megalayer

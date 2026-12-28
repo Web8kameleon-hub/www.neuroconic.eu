@@ -76,10 +76,11 @@ def test_compose_wires_canonical_gram_on_internal_network() -> None:
     env_example = Path(".env.example").read_text(encoding="utf-8")
 
     assert "ghcr.io/web8kameleon-hub/clisonix.com-gram:latest" in compose
-    assert "NEUROSONIC_GRAM_BASE_URL: http://gram:9710" in compose
+    assert "NEUROSONIC_GRAM_BASE_URL: ${NEUROSONIC_GRAM_BASE_URL:-http://gram:9710}" in compose
+    assert "NEUROSONIC_GRAM_BASE_URL=http://gram:9710" in env_example
     assert "GRAM_GITHUB_OWNER: Web8kameleon-hub" in compose
-    assert "GRAM_GITHUB_LEVEL: ${GRAM_GITHUB_LEVEL:-content}" in compose
-    assert "GRAM_GITHUB_CONTENT_ENABLED=true" in env_example
+    assert "GRAM_GITHUB_LEVEL: ${GRAM_GITHUB_LEVEL:-metadata}" in compose
+    assert "GRAM_GITHUB_CONTENT_ENABLED=false" in env_example
     assert "GRAM_GITHUB_TOKEN=" in env_example
 
 
@@ -101,10 +102,35 @@ def test_deploy_workflows_authenticate_private_runtime_images() -> None:
 
     for workflow in workflows:
         assert "GHCR_TOKEN" in workflow
-        assert "GRAM_GITHUB_TOKEN" in workflow
+        assert "secrets.RELEASE_PAT" in workflow
+        assert "GRAM_GITHUB_TOKEN" not in workflow
+        assert "NEUROSONIC_GRAM_BASE_URL" in workflow
         assert 'docker login ghcr.io' in workflow
         assert 'DOCKER_CONFIG="$(mktemp -d)"' in workflow
         assert 'trap cleanup_registry_auth EXIT' in workflow
+
+
+def test_autodeploy_fails_when_deployment_secrets_are_incomplete() -> None:
+    workflow = Path(".github/workflows/autodeploy.yml").read_text(encoding="utf-8")
+
+    assert "Require complete deployment configuration" in workflow
+    assert "if: steps.check.outputs.ready != 'true'" in workflow
+    assert "Deployment was not performed because required secrets are missing." in workflow
+    assert "GRAM_GITHUB_TOKEN" not in workflow
+
+
+def test_rollout_requires_canonical_gram_health() -> None:
+    script = Path("scripts/rolling_update_backends.sh").read_text(encoding="utf-8")
+
+    assert 'wait_component_ready "GRAM"' in script
+    assert "/api/gram/health" in script
+
+
+def test_popup_backend_loads_runtime_environment() -> None:
+    script = Path("scripts/popup_backend.ps1").read_text(encoding="utf-8")
+
+    assert '$EnvFile = Join-Path $ProjectRoot ".env"' in script
+    assert "[Environment]::SetEnvironmentVariable($Name, $Value, \"Process\")" in script
 
 
 def test_pwa_starts_in_live_shell_without_cached_html_routes() -> None:

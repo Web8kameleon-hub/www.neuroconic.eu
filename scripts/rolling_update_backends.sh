@@ -89,6 +89,43 @@ PY
   return 1
 }
 
+wait_component_ready() {
+  local component="$1"
+  local url="$2"
+  local timeout="$3"
+  local poll="$4"
+  local deadline=$((SECONDS + timeout))
+
+  while (( SECONDS < deadline )); do
+    local payload
+    payload="$(curl -fsS -k --max-time 5 "$url" 2>/dev/null || true)"
+    if python3 - "$payload" "$component" <<'PY'
+import json
+import sys
+
+try:
+    health = json.loads(sys.argv[1])
+except (json.JSONDecodeError, IndexError):
+    raise SystemExit(1)
+
+component = sys.argv[2]
+configured = health.get("configured") is True
+available = health.get("available") is True
+if not configured or not available:
+    print(f"{component} unavailable: {health.get('reason', 'no reason provided')}", file=sys.stderr)
+    raise SystemExit(1)
+PY
+    then
+      echo "  ✅ $component ready"
+      return 0
+    fi
+    sleep "$poll"
+  done
+
+  echo "$component did not become ready in time: $url" >&2
+  return 1
+}
+
 invoke_think_smoke() {
   local url="$1"
   local body='{"prompt":"rolling update smoke check","task_type":"reasoning"}'
@@ -180,6 +217,7 @@ fi
 echo "  ✅ Initial health OK"
 
 wait_llm_ready "$HEALTH_URL" "$LLM_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"
+wait_component_ready "GRAM" "${GRAM_HEALTH_URL:-https://127.0.0.1/api/gram/health}" "$HEALTH_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"
 
 step=2
 for service in backend backend_b; do

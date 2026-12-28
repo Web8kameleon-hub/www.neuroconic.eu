@@ -9,46 +9,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: autodeploy-${{ github.ref }}
+  group: production-deploy
   cancel-in-progress: false
 
 jobs:
   ci-gate:
-    name: CI gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
-
-      - name: Run NO FAKE Police
-        run: python neurosonic_no_fake_police.py --ci
-
-      - name: Run OS-CLX guard
-        run: python scripts/os_clx_policy_guard.py --strict
-
-      - name: Run repo integrity guard
-        run: python scripts/guardrails/repo_integrity_guard.py
-
-      - name: Run routes history guard
-        run: python scripts/guardrails/routes_history_guard.py
+    uses: ./.github/workflows/ci.yml
+    with:
+      revision: ${{ github.sha }}
 
   deploy:
     name: Zero-downtime deploy
     needs: ci-gate
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: github.ref == 'refs/heads/main' && needs.ci-gate.result == 'success'
     steps:
       - name: Check deploy secrets
         id: check
@@ -94,7 +69,7 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: "22"
           REPO: ${{ github.repository }}
-          GIT_REF: ${{ github.ref_name }}
+          GIT_REF: ${{ github.sha }}
           SECRET_NEUROSONIC_AUTH_SECRET: ${{ secrets.NEUROSONIC_AUTH_SECRET }}
           SECRET_STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           SECRET_STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
@@ -127,13 +102,13 @@ jobs:
             if ! git diff --quiet || ! git diff --cached --quiet; then
               git stash push -m "pre-autodeploy $GIT_REF"
             fi
-            git checkout main || git checkout "$GIT_REF"
-            git reset --hard "origin/main" || git reset --hard "origin/$GIT_REF"
           else
             git clone "$REPO_URL" "$DEPLOY_PATH"
             cd "$DEPLOY_PATH"
-            git checkout main || git checkout "$GIT_REF"
           fi
+          test "$(git rev-parse origin/main)" = "$GIT_REF"
+          git checkout --detach "$GIT_REF"
+          test "$(git rev-parse HEAD)" = "$GIT_REF"
 
           if [ -f ".env.example" ] && [ ! -f ".env" ]; then
             cp .env.example .env
@@ -189,7 +164,7 @@ jobs:
           if [ "${{ steps.check.outputs.ready }}" = "true" ]; then
             echo "## Auto-deploy complete" >> "$GITHUB_STEP_SUMMARY"
             echo "- Target: ${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}" >> "$GITHUB_STEP_SUMMARY"
-            echo "- Branch: ${{ github.ref_name }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Branch: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## Auto-deploy skipped" >> "$GITHUB_STEP_SUMMARY"
             echo "- Reason: required deployment, GHCR, or GRAM token secrets are not configured." >> "$GITHUB_STEP_SUMMARY"

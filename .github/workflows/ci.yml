@@ -1,6 +1,11 @@
 name: Neurosonic CI - Zero Fake Enforcement
 
 on:
+  workflow_call:
+    inputs:
+      revision:
+        required: true
+        type: string
   push:
     branches: [ main ]
   pull_request:
@@ -12,6 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - name: Verify tested commit
+        env:
+          EXPECTED: ${{ inputs.revision || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
       - name: Setup Python 3.11
         uses: actions/setup-python@v5
         with:

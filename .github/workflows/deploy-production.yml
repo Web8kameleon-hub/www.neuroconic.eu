@@ -16,27 +16,61 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  resolve:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pin.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pin
+        env:
+          TARGET: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$TARGET" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            sha=$(git rev-parse --verify "$TARGET^{commit}")
+          else
+            git check-ref-format "refs/tags/$TARGET"
+            tag=$(git show-ref --verify --hash "refs/tags/$TARGET")
+            sha=$(git rev-parse --verify "$tag^{commit}")
+          fi
+          git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  ci-gate:
+    needs: resolve
+    uses: ./.github/workflows/ci.yml
+    with:
+      revision: ${{ needs.resolve.outputs.sha }}
+
   deploy:
+    needs: [resolve, ci-gate]
+    if: github.ref == 'refs/heads/main' && needs.ci-gate.result == 'success'
     runs-on: ubuntu-latest
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-      DEPLOY_REF: ${{ inputs.ref }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/neuroconic' }}
+      DEPLOY_REF: ${{ needs.resolve.outputs.sha }}
       GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || github.repository_owner }}
       GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.RELEASE_PAT }}
     steps:
       - name: Validate deployment configuration
         shell: bash
         run: |
-          DEPLOY_PATH="${DEPLOY_PATH:-/opt/neuroconic}"
-          test -n "$DEPLOY_HOST"
-          test -n "$DEPLOY_USER"
-          test -n "$DEPLOY_SSH_KEY"
-          test -n "$DEPLOY_PATH"
-          test -n "$DEPLOY_REF"
-          test -n "$GHCR_TOKEN"
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_REF GHCR_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing $name. See docs/deployment/AUTODEPLOY.md for configuration."
+              missing=1
+            fi
+          done
+          exit "$missing"
 
       - name: Configure SSH
         shell: bash
@@ -46,7 +80,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
 
-      - name: Deploy verified revision
+      - name: Deploy selected revision
         shell: bash
         run: |
           ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" \
@@ -65,6 +99,7 @@ jobs:
             git stash push -m "pre-deploy $DEPLOY_REF"
           fi
           git checkout --detach "$DEPLOY_REF"
+          test "$(git rev-parse HEAD)" = "$DEPLOY_REF"
           if [ -f ".env.example" ] && [ ! -f ".env" ]; then
             cp .env.example .env
           fi

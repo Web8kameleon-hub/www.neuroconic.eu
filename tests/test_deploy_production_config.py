@@ -12,7 +12,6 @@ REQUIRED = (
     "DEPLOY_SSH_KEY",
     "DEPLOY_REF",
     "GHCR_TOKEN",
-    "GRAM_GITHUB_TOKEN",
 )
 
 
@@ -38,11 +37,15 @@ class DeployProductionConfigTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_missing_values_are_reported_without_disclosing_values(self):
-        result = self.run_validation({"GHCR_TOKEN": "", "GRAM_GITHUB_TOKEN": ""})
+        result = self.run_validation({"GHCR_TOKEN": "", "DEPLOY_HOST": ""})
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Missing GHCR_TOKEN.", result.stdout)
-        self.assertIn("Missing GRAM_GITHUB_TOKEN.", result.stdout)
+        self.assertIn("Missing DEPLOY_HOST.", result.stdout)
         self.assertNotIn("configured", result.stdout + result.stderr)
+
+    def test_gram_token_is_not_required_on_runner(self):
+        result = self.run_validation({"GRAM_GITHUB_TOKEN": ""})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_each_required_value_blocks_validation(self):
         for name in REQUIRED:

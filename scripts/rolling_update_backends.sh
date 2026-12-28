@@ -206,7 +206,12 @@ YAML
 fi
 
 echo "[1/4] Ensuring service topology is up..."
-docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
+if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans; then
+  echo "Service topology failed; collecting GRAM diagnostics..." >&2
+  docker compose -f "$COMPOSE_FILE" ps -a >&2 || true
+  docker compose -f "$COMPOSE_FILE" logs --tail=200 gram >&2 || true
+  exit 1
+fi
 docker compose -f "$COMPOSE_FILE" up -d --no-deps --remove-orphans backend backend_b web
 
 if ! wait_http_200 "$HEALTH_URL" "$HEALTH_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"; then

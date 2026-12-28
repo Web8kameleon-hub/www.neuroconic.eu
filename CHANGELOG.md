@@ -2,6 +2,57 @@
 
 All notable changes to this project are documented in this file.
 
+## v1.0.43 - 2026-12-28
+
+Automated patch release cut by `scripts/release/auto_release.py` from
+commits merged into `main` since `v1.0.42`. See
+`docs/releases/v1.0.43.md` for full detail.
+
+### Commits included (v1.0.43)
+
+- `262d5cc fix(release): use canonical backend version source`
+- `26aaf97 fix(gram): make canonical source readable`
+- `54aad25 fix(deploy): report GRAM startup diagnostics`
+- `432177b fix(gram): authenticate sparse source fetch`
+- `b7b1f1f test(deploy): align canonical GRAM credentials`
+- `8d88531 fix(gram): build canonical runtime from source`
+- `c218ab1 Clarify production deployment credential requirements (#17)`
+- `7f3f20e fix(deploy): isolate optional megalayer profile`
+- `caa8de0 fix(gram): align canonical runtime deployment`
+- `0079d23 feat(auth): Longo + SQLite dev-shell persistence for auth and Stripe (Lightning parity) (#16)`
+- `f73241d feat(megalayer): wire production runtime and GHCR deploy`
+- `645fcb0 feat(deploy): megalayer service + GRAM/GHCR secrets in autodeploy + ops docs (#14)`
+- `dfd46bd feat(api): open-data endpoints + shell battalion dispatch (local evidence only)`
+- `b5aa81a feat(open-data): frozen open data registry from Kloud data_sources + thinking.source + tests`
+- `ea75cac test(web): align host redirect contract`
+- `1f9d530 chore(gram): register canonical compose service`
+- `167bcd8 feat(gram): connect canonical GRAM runtime`
+- `d48e121 feat(api): rate limit, prompt validation, product replies, dynamic version`
+- `14127a6 fix(backend): resolve Pylance Optional/type errors in main.py`
+- `28024c1 feat: add expiring EDF reference PDF protocols`
+- `7c21e9f fix: scope autodeploy verification to Neurosonic`
+- `fd60174 chore: point autodeploy at Neurosonic server`
+- `74f0b02 fix: make DNA workspace the main Neurosonic UI`
+- `534547b fix: preserve production changes during deploy`
+- `6604607 fix: expose AI navigation and verify LLM readiness`
+
+### Validation (v1.0.43)
+
+- `NO FAKE Police` -> **PASS**
+- `OS-CLX Policy Guard` -> **PASS**
+- `Repo Integrity Guard` -> **PASS**
+- `Routes History Guard` -> **PASS**
+- `Architecture Tests` -> **PASS**
+- `Pytest` -> **PASS**
+- `Docker Compose Config` -> **PASS**
+- `Py Compile` -> **PASS**
+
+### Release Sync (v1.0.43)
+
+- Git tag: `v1.0.43`
+- Repository: <https://github.com/Web8kameleon-hub/www.neuroconic.eu>
+
+
 ## Unreleased
 
 - Gate both production workflows on full CI for the exact deployed SHA and keep GRAM sync credentials on the host.

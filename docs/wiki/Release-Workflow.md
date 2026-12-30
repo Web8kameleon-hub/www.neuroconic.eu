@@ -13,10 +13,14 @@ invokes `scripts/release/auto_release.py`:
    release note, no tag, no GitHub Release. Nothing is fabricated.
 4. If all checks pass: bump the patch version everywhere
    (`__init__.py`, `src/__init__.py`, `pyproject.toml`,
-   `packages/npm/neurosonic-shell/package.json`, `backend/main.py`),
-   prepend a `CHANGELOG.md` entry, write
+   `packages/npm/neurosonic-shell/package.json`, and
+   `packages/crates/neurosonic-shell/Cargo.toml`; the crate's `Cargo.lock`
+   is also updated when it contains the old crate version), prepend a
+   `CHANGELOG.md` entry, write
    `docs/releases/vX.Y.Z.md`, commit, tag, push, and publish the
    GitHub Release — all from the same real data gathered in step 1-2.
+   The backend reads its version from `src/__init__.py` rather than being
+   rewritten.
 
 No commit message keywords are required to trigger this; it runs on
 every push to `main`. The only exception is a bot's own

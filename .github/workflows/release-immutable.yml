@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: immutable-release-${{ github.ref }}
+  group: neurosonic-main-release-deploy
   cancel-in-progress: false
 
 jobs:

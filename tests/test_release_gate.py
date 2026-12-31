@@ -27,6 +27,18 @@ def test_production_requires_full_ci_for_the_deployed_commit():
         assert "inputs.ref" not in deploy
 
 
+def test_ci_and_release_gate_run_same_ruff_and_pylint_checks():
+    ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    source = Path("scripts/release/auto_release.py").read_text(encoding="utf-8")
+    requirements = Path("requirements-dev.txt").read_text(encoding="utf-8")
+
+    assert "python -m ruff check ." in ci
+    assert '("Ruff", [py, "-m", "ruff", "check", "."])' in source
+    assert "python -m pylint --errors-only" in ci
+    assert '("Pylint", [py, "-m", "pylint", "--errors-only"' in source
+    assert "pylint==4.2.1" in requirements
+
+
 def test_release_bump_uses_single_source_backend_version(tmp_path, monkeypatch):
     files = {
         "__init__.py": '__version__ = "1.2.3"\n',

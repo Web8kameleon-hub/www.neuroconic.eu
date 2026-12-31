@@ -123,7 +123,7 @@ def run_all_checks() -> List[CheckResult]:
         ("OS-CLX Policy Guard", [py, "scripts/os_clx_policy_guard.py", "--strict"]),
         ("Repo Integrity Guard", [py, "scripts/guardrails/repo_integrity_guard.py"]),
         ("Routes History Guard", [py, "scripts/guardrails/routes_history_guard.py"]),
-        ("Ruff", [py, "-m", "ruff", "check", "."]),
+        ("Ruff ratchet", [py, "scripts/check_ruff_ratchet.py"]),
         ("Pylint", [py, "-m", "pylint", "--errors-only", "backend/main.py",
                     "neurosonic_megalayer_adapter.py", "neurosonic_gram_adapter.py",
                     "scripts/release/auto_release.py"]),

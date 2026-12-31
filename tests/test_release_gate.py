@@ -16,7 +16,7 @@ def test_production_requires_full_ci_for_the_deployed_commit():
         workflow = (workflows / filename).read_text(encoding="utf-8")
         gate, deploy = workflow.split("\n  deploy:\n")
         pinned = "${{ " + revision + " }}"
-        assert "group: production-deploy" in gate
+        assert "group: neurosonic-main-release-deploy" in gate
         assert "uses: ./.github/workflows/ci.yml" in gate
         assert "revision: " + pinned in gate
         assert "needs: " + dependencies in deploy
@@ -25,6 +25,9 @@ def test_production_requires_full_ci_for_the_deployed_commit():
         assert f'git checkout --detach "${variable}"' in deploy
         assert "git reset --hard" not in deploy
         assert "inputs.ref" not in deploy
+
+    release = (workflows / "release-immutable.yml").read_text(encoding="utf-8")
+    assert "group: neurosonic-main-release-deploy" in release
 
 
 def test_ci_and_release_gate_run_same_ruff_and_pylint_checks():

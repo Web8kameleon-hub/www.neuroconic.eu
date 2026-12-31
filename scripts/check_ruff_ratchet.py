@@ -25,7 +25,9 @@ RUFF_BASELINE = {
 }
 
 
-def regressions(current: Counter[str], baseline: dict[str, int]) -> dict[str, tuple[int, int]]:
+def regressions(
+    current: Counter[str], baseline: dict[str, int]
+) -> dict[str, tuple[int, int]]:
     return {
         code: (baseline.get(code, 0), count)
         for code, count in sorted(current.items())
@@ -56,7 +58,8 @@ def main() -> int:
     if added:
         print(f"Ruff ratchet failed: {total} findings exceed the reviewed baseline.")
         for code, (allowed, actual) in added.items():
-            print(f"  {code}: baseline {allowed}, current {actual} (+{actual - allowed})")
+            difference = actual - allowed
+            print(f"  {code}: baseline {allowed}, current {actual} (+{difference})")
         return 1
 
     print(f"Ruff ratchet passed: {total} findings; no rule count exceeds baseline.")

@@ -37,7 +37,7 @@ def test_ci_and_release_gate_run_same_ruff_and_pylint_checks():
         '("Ruff ratchet", [py, "scripts/check_ruff_ratchet.py"])'
         in source
     )
-    assert "python -m pylint --errors-only" in ci
+    assert "python -m pylint --errors-only --init-hook" in ci
     assert (
         '("Pylint", [py, "-m", "pylint", "--errors-only"' in source
     )

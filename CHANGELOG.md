@@ -2,6 +2,35 @@
 
 All notable changes to this project are documented in this file.
 
+## v1.0.45 - 2026-12-31
+
+Automated patch release cut by `scripts/release/auto_release.py` from
+commits merged into `main` since `v1.0.44`. See
+`docs/releases/v1.0.45.md` for full detail.
+
+### Commits included (v1.0.45)
+
+- `9866359 fix(deploy): restore optional MEGALAYER profile`
+
+### Validation (v1.0.45)
+
+- `NO FAKE Police` -> **PASS**
+- `OS-CLX Policy Guard` -> **PASS**
+- `Repo Integrity Guard` -> **PASS**
+- `Routes History Guard` -> **PASS**
+- `Ruff ratchet` -> **PASS**
+- `Pylint` -> **PASS**
+- `Architecture Tests` -> **PASS**
+- `Pytest` -> **PASS**
+- `Docker Compose Config` -> **PASS**
+- `Py Compile` -> **PASS**
+
+### Release Sync (v1.0.45)
+
+- Git tag: `v1.0.45`
+- Repository: <https://github.com/Web8kameleon-hub/www.neuroconic.eu>
+
+
 ## v1.0.44 - 2026-12-31
 
 Automated patch release cut by `scripts/release/auto_release.py` from

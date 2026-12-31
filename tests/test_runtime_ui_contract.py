@@ -89,15 +89,14 @@ def test_compose_wires_canonical_megalayer_on_internal_network() -> None:
     compose = Path("docker-compose.yml").read_text(encoding="utf-8")
     env_example = Path(".env.example").read_text(encoding="utf-8")
 
-    assert 'profiles: ["megalayer"]' not in compose
+    assert 'profiles: ["megalayer"]' in compose
     assert "ghcr.io/web8kameleon-hub/clisonix.com-megalayer:latest" in compose
     assert "NEUROSONIC_MEGALAYER_BASE_URL: http://megalayer:8040" in compose
     assert "MEGALAYER_IMAGE=" in env_example
     assert "MEGA_MAX_QUERY_CHARS=10000" in env_example
-    assert compose.count("megalayer:\n        condition: service_healthy") == 2
+    assert compose.count("megalayer:\n        condition: service_healthy") == 0
     rollout = Path("scripts/rolling_update_backends.sh").read_text(encoding="utf-8")
-    assert 'wait_component_ready "MegaLayer"' in rollout
-    assert "/api/megalayer/health" in rollout
+    assert 'wait_component_ready "MegaLayer"' not in rollout
 
 
 def test_deploy_workflows_authenticate_private_runtime_images() -> None:

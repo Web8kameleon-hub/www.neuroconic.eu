@@ -223,7 +223,6 @@ echo "  ✅ Initial health OK"
 
 wait_llm_ready "$HEALTH_URL" "$LLM_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"
 wait_component_ready "GRAM" "${GRAM_HEALTH_URL:-https://127.0.0.1/api/gram/health}" "$HEALTH_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"
-wait_component_ready "MegaLayer" "${MEGALAYER_HEALTH_URL:-https://127.0.0.1/api/megalayer/health}" "$HEALTH_TIMEOUT_SECONDS" "$POLL_INTERVAL_SECONDS"
 
 step=2
 for service in backend backend_b; do

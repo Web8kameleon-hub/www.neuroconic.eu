@@ -32,8 +32,8 @@ def test_ci_and_release_gate_run_same_ruff_and_pylint_checks():
     source = Path("scripts/release/auto_release.py").read_text(encoding="utf-8")
     requirements = Path("requirements-dev.txt").read_text(encoding="utf-8")
 
-    assert "python -m ruff check ." in ci
-    assert '("Ruff", [py, "-m", "ruff", "check", "."])' in source
+    assert "python scripts/check_ruff_ratchet.py" in ci
+    assert '("Ruff ratchet", [py, "scripts/check_ruff_ratchet.py"])' in source
     assert "python -m pylint --errors-only" in ci
     assert '("Pylint", [py, "-m", "pylint", "--errors-only"' in source
     assert "pylint==4.2.1" in requirements

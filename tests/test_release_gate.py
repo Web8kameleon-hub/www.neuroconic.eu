@@ -39,7 +39,7 @@ def test_ci_and_release_gate_run_same_ruff_and_pylint_checks():
     )
     assert "python -m pylint --errors-only --init-hook" in ci
     assert (
-        '("Pylint", [py, "-m", "pylint", "--errors-only"' in source
+        '("Pylint", [py, "-m", "pylint", "--errors-only", "--init-hook"' in source
     )
     assert "pylint==4.2.1" in requirements
 

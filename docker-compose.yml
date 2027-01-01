@@ -116,8 +116,8 @@ services:
       - no-new-privileges:true
 
   megalayer:
-    profiles: ["megalayer"]
-    image: ${MEGALAYER_IMAGE:-ghcr.io/web8kameleon-hub/clisonix.com-megalayer:latest}
+    image: ${MEGALAYER_IMAGE:-neurosonic-megalayer:canonical}
+    pull_policy: never
     restart: unless-stopped
     environment:
       MEGA_MAX_QUERY_CHARS: ${MEGA_MAX_QUERY_CHARS:-10000}
@@ -147,6 +147,8 @@ services:
       ollama:
         condition: service_healthy
       gram:
+        condition: service_healthy
+      megalayer:
         condition: service_healthy
     env_file:
       - path: .env
@@ -192,6 +194,8 @@ services:
       ollama:
         condition: service_healthy
       gram:
+        condition: service_healthy
+      megalayer:
         condition: service_healthy
     env_file:
       - path: .env

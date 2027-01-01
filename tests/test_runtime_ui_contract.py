@@ -89,14 +89,16 @@ def test_compose_wires_canonical_megalayer_on_internal_network() -> None:
     compose = Path("docker-compose.yml").read_text(encoding="utf-8")
     env_example = Path(".env.example").read_text(encoding="utf-8")
 
-    assert 'profiles: ["megalayer"]' in compose
-    assert "ghcr.io/web8kameleon-hub/clisonix.com-megalayer:latest" in compose
+    assert 'profiles: ["megalayer"]' not in compose
+    assert "neurosonic-megalayer:canonical" in compose
+    assert compose.count("pull_policy: never") == 2
     assert "NEUROSONIC_MEGALAYER_BASE_URL: http://megalayer:8040" in compose
-    assert "MEGALAYER_IMAGE=" in env_example
+    assert "MEGALAYER_IMAGE=neurosonic-megalayer:canonical" in env_example
     assert "MEGA_MAX_QUERY_CHARS=10000" in env_example
-    assert compose.count("megalayer:\n        condition: service_healthy") == 0
+    assert compose.count("megalayer:\n        condition: service_healthy") == 2
     rollout = Path("scripts/rolling_update_backends.sh").read_text(encoding="utf-8")
-    assert 'wait_component_ready "MegaLayer"' not in rollout
+    assert 'wait_component_ready "MegaLayer"' in rollout
+    assert "/api/megalayer/health" in rollout
 
 
 def test_deploy_workflows_authenticate_private_runtime_images() -> None:
@@ -111,6 +113,7 @@ def test_deploy_workflows_authenticate_private_runtime_images() -> None:
         assert "GRAM_GITHUB_TOKEN" not in workflow
         assert "NEUROSONIC_GRAM_BASE_URL" in workflow
         assert "scripts/build_canonical_gram.sh" in workflow
+        assert "scripts/build_canonical_megalayer.sh" in workflow
         assert 'docker login ghcr.io' not in workflow
 
 
@@ -140,6 +143,18 @@ def test_canonical_gram_build_reads_only_canonical_source() -> None:
     assert "packages/gram/Dockerfile" in script
     assert 'chmod -R a+rX "$source_dir"' in script
     assert "neurosonic-gram:canonical" in script
+
+
+def test_canonical_megalayer_build_reads_only_canonical_source() -> None:
+    script = Path("scripts/build_canonical_megalayer.sh").read_text(encoding="utf-8")
+
+    assert "Web8kameleon-hub/clisonix.com.git" in script
+    assert "/packages/megalayer/" in script
+    assert "/ocean-core/mega_layer_engine.py" in script
+    assert "/ocean-core/mega_execution.py" in script
+    assert "packages/megalayer/Dockerfile" in script
+    assert 'chmod -R a+rX "$source_dir"' in script
+    assert "neurosonic-megalayer:canonical" in script
 
 
 def test_popup_backend_loads_runtime_environment() -> None:

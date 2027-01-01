@@ -131,6 +131,7 @@ jobs:
           sync_env_var "STRIPE_PRICE_ID" "$SEC_STRIPE_PRICE"
           sync_env_var "NEUROSONIC_GRAM_BASE_URL" "http://gram:9710"
           sync_env_var "GRAM_IMAGE" "neurosonic-gram:canonical"
+          sync_env_var "MEGALAYER_IMAGE" "neurosonic-megalayer:canonical"
 
           [ -n "$CANONICAL_REPO_TOKEN" ] || {
             echo "RELEASE_PAT is required to read canonical GRAM source." >&2
@@ -141,6 +142,9 @@ jobs:
           chmod +x ./scripts/build_canonical_gram.sh
           CANONICAL_REPO_TOKEN="$CANONICAL_REPO_TOKEN" \
             ./scripts/build_canonical_gram.sh neurosonic-gram:canonical
+          chmod +x ./scripts/build_canonical_megalayer.sh
+          CANONICAL_REPO_TOKEN="$CANONICAL_REPO_TOKEN" \
+            ./scripts/build_canonical_megalayer.sh neurosonic-megalayer:canonical
           chmod +x ./scripts/rolling_update_backends.sh
           ./scripts/rolling_update_backends.sh
           docker compose -f docker-compose.yml exec -T backend \

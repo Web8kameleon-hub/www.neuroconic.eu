@@ -38,3 +38,17 @@ def test_neurosonic_ui_redirect_is_scoped_to_its_own_host():
     assert "return 302 /dna-ui;" in https_block
     assert "proxy_pass http://neurosonic_backend_pool$request_uri;" in https_block
     assert "server_name _;" not in config
+
+
+def test_longo_domain_routes_only_public_non_database_surfaces():
+    config = (Path(__file__).parents[1] / "deploy" / "nginx.conf").read_text(
+        encoding="utf-8"
+    )
+    blocks = _server_blocks_for(config, "server_name longo.clisonix.com;")
+
+    assert len(blocks) == 2
+    https_block = next(block for block in blocks if "listen 443 ssl;" in block)
+    assert "proxy_pass http://longo_public_edge;" in https_block
+    assert "location ~ ^/(v1|admin)/" in https_block
+    assert "return 404;" in https_block
+    assert "server host.docker.internal:33333;" in config

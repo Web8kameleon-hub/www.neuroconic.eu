@@ -44,6 +44,22 @@ docker compose exec backend python -c \
   "import urllib.request; print(urllib.request.urlopen('http://lightning-spp:8080/health').read().decode())"
 ```
 
+## LongoDB është një projekt i veçantë
+
+LongoDB jeton në `/opt/longodb` me Compose-in dhe volume-t e veta. Neurosonic
+nuk e ndërton dhe nuk e zotëron storage-in e tij; vetëm Nginx publikon
+`longo.clisonix.com` ndaj binding-ut loopback `127.0.0.1:33333`.
+
+Proxy publikon UI/health, ndërsa `/v1/` dhe `/admin/` kthejnë 404. Nuk duhet të
+ekspozohet porta 33333 jashtë loopback-ut.
+
+```bash
+cd /opt/longodb
+docker compose --env-file .env -f compose.yml ps
+curl --fail http://127.0.0.1:33333/health
+curl --fail https://longo.clisonix.com/health
+```
+
 ## GRAM ose MEGALAYER janë unavailable
 
 GRAM ndërtohet gjatë deploy-it direkt nga source kanonik

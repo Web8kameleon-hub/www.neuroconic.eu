@@ -157,9 +157,10 @@ def test_canonical_megalayer_build_reads_only_canonical_source() -> None:
     assert "neurosonic-megalayer:canonical" in script
 
 
-def test_frontend_reaches_isolated_host_services_through_loopback_gateway() -> None:
-    compose = Path("docker-compose.yml").read_text(encoding="utf-8")
-    assert '"host.docker.internal:host-gateway"' in compose
+def test_rollout_attaches_isolated_longodb_to_frontend_network() -> None:
+    script = Path("scripts/rolling_update_backends.sh").read_text(encoding="utf-8")
+    assert "docker network connect neurosonic_default" in script
+    assert "longodb-prod" in script
 
 
 def test_popup_backend_loads_runtime_environment() -> None:

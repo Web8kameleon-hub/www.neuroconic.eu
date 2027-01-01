@@ -176,6 +176,11 @@ printf '\n'
 
 cd "$PROJECT_ROOT"
 
+longodb_container="$(docker ps -aq --filter name='^/longodb-prod$' 2>/dev/null || true)"
+if [[ -n "$longodb_container" ]]; then
+  docker network connect neurosonic_default "$longodb_container" 2>/dev/null || true
+fi
+
 if [[ "$BUILD_FIRST" == "1" ]]; then
   echo "[0/4] Building application images..."
   docker compose -f "$COMPOSE_FILE" build backend backend_b

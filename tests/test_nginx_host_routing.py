@@ -48,7 +48,7 @@ def test_longo_domain_routes_only_public_non_database_surfaces():
 
     assert len(blocks) == 2
     https_block = next(block for block in blocks if "listen 443 ssl;" in block)
-    assert "proxy_pass http://longo_public_edge;" in https_block
+    assert "set $longo_upstream http://longodb-prod:33333;" in https_block
+    assert "proxy_pass $longo_upstream;" in https_block
     assert "location ~ ^/(v1|admin)/" in https_block
     assert "return 404;" in https_block
-    assert "server host.docker.internal:33333;" in config
